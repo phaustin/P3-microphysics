@@ -67,7 +67,8 @@ subroutine columnmodel
       character(len=10),   parameter :: sndcase = 'ALBERTA'
       character(len=16),   parameter :: model   = 'KIN1D'
 !     character(len=16),   parameter :: model   = 'WRF'  !for level tests
-      character(len=1024), parameter :: LT_path = './lookup_tables'
+      character(len=1024) :: data_dir     ! root of lookup_tables, soundings and levels
+      character(len=1024) :: LT_path
 !     character(len=1024), parameter :: LT_path = '/users/milbrand/mp_p3/lookupTables/tables'  ! override default
 
       integer      :: iice
@@ -165,6 +166,11 @@ subroutine columnmodel
 
 !---------------------------------------------------------------------------------------!
 
+      ! input data are found under P3_DATA_DIR if it is set, otherwise under the working directory
+      call get_environment_variable('P3_DATA_DIR', data_dir)
+      if (len_trim(data_dir) == 0) data_dir = '.'
+      LT_path = trim(data_dir)//'/lookup_tables'
+
       ! get P3 configs from config file (in lieu of specifying them as parameters)
       open (unit=10, file='p3_config.txt')
       read(10,*)
@@ -197,7 +203,7 @@ subroutine columnmodel
       H= 12000.
 !     open(unit=12, file='./soundings/snd_input.Alta_3.data')   !grnd=  0m
 !     open(unit=12, file='./Tsfc2.txt')
-      open(unit=12, file='./soundings/snd_input.KOUN_00z1june2008.data')
+      open(unit=12, file=trim(data_dir)//'/soundings/snd_input.KOUN_00z1june2008.data', status='old', action='read')
 
 !  Input uninterpolated sounding data:
       read(12,*) nlvs
@@ -223,7 +229,7 @@ subroutine columnmodel
 !!-- Read in levels from file:
 !!    open(unit=20, file='./levels/levs_86.dat')
 !!    open(unit=20, file='./levels/levs_62.dat')
-      open(unit=20, file='./levels/levs_41.dat')
+      open(unit=20, file=trim(data_dir)//'/levels/levs_41.dat', status='old', action='read')
 
       read(20,*) nk_read
       if (nk /= nk_read) then
