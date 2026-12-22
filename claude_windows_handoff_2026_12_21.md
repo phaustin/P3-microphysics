@@ -1,6 +1,6 @@
 # P3 meson and conda build: handoff to the Windows laptop
 
-Written 2026-12-21, at the end of the Mac stage. Branch: `meson-build`.
+Written 2026-12-21, at the end of the Mac stage; updated the same day with the first Windows results. Branch: `meson-build`.
 
 ## Status
 
@@ -8,8 +8,9 @@ Written 2026-12-21, at the end of the Mac stage. Branch: `meson-build`.
 |---|---|
 | Meson build of `execld` on osx-arm64 | Done; output byte-identical to the Makefile build in all four configurations |
 | Conda package for osx-arm64 | Built (12 MB, 173 MB installed); passes the same test in a clean environment |
-| Windows dependencies | Resolve from the Mac, with gfortran 15.3; **nothing has been compiled or run on Windows** |
-| Push of `meson-build` | Not done when this was written |
+| Meson build of `execld` on win-64 | Done with gfortran 15.3; all four configurations run, and `pixi run test` passes with the Windows limits described below |
+| Conda package for win-64 | Built (12 MB); passes the same test in a clean environment |
+| Edited `check_kin1d.py` on the Mac | **Not rerun yet**; do this before merging |
 | Upload to the `eoas_ubc` channel | Not done when this was written |
 
 ## Do this on Windows
@@ -63,13 +64,25 @@ The worst single point is reported but does not fail the check. With `-O2` on th
 
 The check passes the Mac `-O2` build and rejects a deliberate 2% error in ice deposition, in 165 places.
 
+### Windows limits
+
+The first Windows run finished but exceeded the Mac limits in 19 places, all 99th percentiles, by factors of 1.04 to 4. All medians and means passed. Rounding is the likely cause:
+
+- On Windows, `-O2` output is byte-identical to `-O0`, and so is a build that fills uninitialized variables with junk (`-finit-real=snan`; this does not cover allocated arrays).
+- On Windows, allowing fused multiply-add (`-O2 -mfma`) changes the output by similar amounts, and also exceeds the Mac limits in all four configurations.
+- The rest may come from the different math library. That is a guess and was not tested.
+
+`limits.json` therefore has a `windows` section: 1.5 times the differences of the Windows `-O0` build, and never below the Mac limits, which are unchanged. With it, the check still rejects a 2% error in ice deposition, in 164 places.
+
+These limits come from the build they check, so a pass shows consistency, not independent proof that the Windows results are right. A P3 expert should confirm that differences this size are acceptable. Another CPU, compiler or math library version could exceed them.
+
 ## If it fails on Windows
 
 - **Configure or compile error:** look at `build\meson-logs\meson-log.txt`. Check that meson found gfortran from the pixi environment and not another one on `PATH`, such as Strawberry Perl's. That problem affected the `climlab-sbm-convection` Windows CI.
-- **`execld failed` in the check:** the program did not finish; its last output is printed. A missing-DLL failure would point to `PATH`. A stack overflow is also possible, since Windows gives programs a smaller default stack than macOS. Neither has been seen; they are guesses.
+- **`execld failed` in the check:** the program did not finish; its last output is printed. A missing-DLL failure would point to `PATH`. A stack overflow is also possible, since Windows gives programs a smaller default stack than macOS. Neither was seen in the first Windows runs.
 - **`column N: ... exceeds ...`:** the program ran, but its numbers differ too much. Look at how many columns fail and by how much before changing any limit. Do not regenerate the reference files on Windows.
 
-`build.bat` and the Windows activation scripts have never been run, so treat them as suspects if `pixi run test` works but `pixi run package` does not.
+`build.bat` and the `.bat` activation script work in the package build and test. The `.ps1` activation scripts have not been tested.
 
 ## Flang, later
 

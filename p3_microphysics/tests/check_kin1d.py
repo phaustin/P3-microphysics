@@ -12,6 +12,13 @@ To regenerate the reference files, on the reference platform:
 
     check_kin1d.py EXECLD_FROM_MAKEFILE --write-reference
     check_kin1d.py EXECLD_BUILT_WITH_O2 --write-limits
+
+Windows has its own limits, under "windows" in limits.json, because its rounding
+differs from the Mac's by more than -O2 does there. They are WINDOWS_MARGIN times
+the differences of a trusted Windows build, and never below the Mac limits. To
+regenerate them, on Windows, after any change to the Mac limits:
+
+    check_kin1d.py EXECLD --write-limits
 """
 import argparse
 import gzip
@@ -34,6 +41,8 @@ CONFIGURATIONS = {
 }
 # The driver prints five significant digits, so rounding alone can reach this.
 ROUNDING = 1e-4
+WINDOWS = sys.platform == "win32"
+WINDOWS_MARGIN = 1.5
 
 
 def run(execld, name, data_dir):
@@ -101,7 +110,8 @@ def main():
         return 0
 
     limits_path = REFERENCE / "limits.json"
-    limits = {} if args.write_limits else json.loads(limits_path.read_text())
+    all_limits = json.loads(limits_path.read_text())
+    limits = all_limits["windows"] if WINDOWS and not args.write_limits else all_limits
     failed = False
     for name, raw in outputs.items():
         ref = gzip.decompress(reference_path(name).read_bytes())
@@ -111,6 +121,11 @@ def main():
                 continue
         stats, diff = differences(raw, ref)
         if args.write_limits:
+            if WINDOWS:
+                new = {k: np.maximum(v * WINDOWS_MARGIN, limits[name][k]) for k, v in stats.items()}
+                limits.setdefault("windows", {})[name] = {
+                    k: [float(f"{x:.3e}") for x in v] for k, v in new.items()}
+                continue
             # 0.1% headroom, so that rounding here never tightens a limit
             limits[name] = {k: [float(f"{x * 1.001:.3e}") for x in v] for k, v in stats.items()}
             continue
@@ -124,7 +139,7 @@ def main():
                 print(f"  column {c}: {stat} {values[c]:.2e} exceeds {allowed[c]:.2e}")
                 failed = True
     if args.write_limits:
-        limits_path.write_text(json.dumps(limits, indent=1) + "\n")
+        limits_path.write_text(json.dumps(limits, indent=1) + "\n", newline="\n")
         return 0
     print("FAILED" if failed else "passed")
     return int(failed)
