@@ -1,0 +1,56 @@
+context:
+  version: "5.5.2"
+
+package:
+  name: p3-microphysics
+  version: ${{ version }}
+
+source:
+  path: ..
+  filter:
+    - meson.build
+    - src/microphy_p3.f90
+    - kin1d/src/*.f90
+    - kin1d/src/p3_config.txt
+    - kin1d/soundings/*.data
+    - kin1d/levels/*.dat
+    - lookup_tables/*.gz
+    - p3_microphysics/**
+    - recipe/**
+
+build:
+  number: 0
+  # rattler-build runs build.sh or build.bat, whichever suits the platform
+
+requirements:
+  build:
+    - ${{ compiler('fortran') }}
+    - ${{ stdlib('c') }}
+    - meson
+    - ninja
+    - python
+
+tests:
+  - files:
+      source:
+        - p3_microphysics/tests/
+    requirements:
+      run:
+        - python
+        - numpy
+    script:
+      # P3_DATA_DIR comes from the package's activation script
+      - if: win
+        then: python p3_microphysics\tests\check_kin1d.py %PREFIX%\Library\bin\execld.exe
+      - if: osx
+        then: python p3_microphysics/tests/check_kin1d.py $PREFIX/bin/execld --exact
+
+about:
+  homepage: https://github.com/P3-microphysics/P3-microphysics
+  summary: P3 cloud microphysics scheme with its one-dimensional kinematic driver
+  description: |
+    Builds the execld kinematic driver around the Predicted Particle Properties
+    (P3) microphysics scheme, and includes the P3 lookup tables. Run execld in a
+    directory that holds a p3_config.txt; there is an example in P3_DATA_DIR.
+    The P3 repository states no license.
+  license: LicenseRef-None-Stated

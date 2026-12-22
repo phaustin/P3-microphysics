@@ -27,3 +27,6 @@ old_versions
 /lookup_tables/p3_lookupTable_2.dat-v6.2
 /lookup_tables/p3_lookupTable_3.dat-v1.4
 /out_p3.dat
+/build/
+/output/
+__pycache__/

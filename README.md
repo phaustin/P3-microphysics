@@ -31,8 +31,32 @@ This directory contains the lookup tables (text files), generated from the codes
 - p3_lookupTable_1.dat-v[LATEST VERSION]_2momI
 - p3_lookupTable_2.dat-v[LATEST VERSION]
 
+### ./p3_microphysics
+Meson build of the kinematic driver, and the test that checks its output. See "Building with meson" below.
+
+### ./recipe
+Conda recipe for the `p3-microphysics` package.
+
 ### ./publications
 This subdirectory contains PDF versions of the published scientific artiticles that describe the major developments of the P3 scheme.
+
+### Building with meson
+The meson build produces the same `execld` as `kin1d/Makefile`, with the same compiler flags. With [pixi](https://pixi.sh) installed, on macOS (arm64) or Windows:
+
+    pixi run test       # build, then check all four configurations
+    pixi run package    # build and test the conda package, in ./output
+
+On macOS the output must be byte-identical to the Makefile build. On other platforms the differences must be no larger than those caused by compiling with `-O2` on macOS; `p3_microphysics/tests/check_kin1d.py` explains the test and how to regenerate the reference output.
+
+To upload a package:
+
+    pixi exec -s anaconda-client anaconda upload -u eoas_ubc output/<platform>/<package>.conda
+
+### Running the packaged driver
+`execld` reads `p3_config.txt` from the working directory and writes `out_p3.dat` there. It finds its lookup tables, sounding and levels under `P3_DATA_DIR`, which activating the conda environment sets. If `P3_DATA_DIR` is not set, it looks in the working directory.
+
+    cp $P3_DATA_DIR/p3_config.txt .
+    execld
 
 ### Playlist
 The following are links to the primary P3 theme songs.

@@ -2,11 +2,25 @@
 authors = ["Phil Austin <paustin@eos.ubc.ca>"]
 channels = ["conda-forge"]
 name = "P3-microphysics"
-platforms = ["osx-arm64"]
+platforms = ["osx-arm64", "win-64"]
 version = "0.1.0"
 
 [tasks]
+setup = "meson setup build --reconfigure"
+build = { cmd = "meson compile -C build", depends-on = ["setup"] }
+test = { cmd = "meson test -C build --print-errorlogs", depends-on = ["build"] }
+package = "rattler-build build --recipe recipe --output-dir output -c conda-forge"
 
 [dependencies]
-fortran-compiler = ">=2.0.0,<3"
 matplotlib = ">=3.11.2,<4"
+meson = ">=1.11"
+ninja = "*"
+numpy = "*"
+rattler-build = ">=0.80"
+
+[target.osx-arm64.dependencies]
+fortran-compiler = ">=2.0.0,<3"
+
+# conda-forge's default fortran-compiler on Windows is flang
+[target.win-64.dependencies]
+gfortran_win-64 = "15.3.*"
