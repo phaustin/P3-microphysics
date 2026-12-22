@@ -1,0 +1,12 @@
+[workspace]
+authors = ["Phil Austin <paustin@eos.ubc.ca>"]
+channels = ["conda-forge"]
+name = "P3-microphysics"
+platforms = ["osx-arm64"]
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+fortran-compiler = ">=2.0.0,<3"
+matplotlib = ">=3.11.2,<4"

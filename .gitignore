@@ -5,3 +5,25 @@ attic
 work*
 old_versions
 .vscode
+# pixi environments
+.pixi/*
+!.pixi/config.toml
+/kin1d/Makefile
+/kin1d/cld1d.f90
+*.o
+/kin1d/execld
+'
+/kin1d/execld.f90
+/kin1d/fig.png
+/kin1d/microphy_p3.f90
+*.mod
+/kin1d/out_p3.dat
+/kin1d/p3_config.txt
+/kin1d/plot_kin1d.py
+/kin1d/routinesCld1d.f90
+/kin1d/timing.txt
+/lookup_tables/p3_lookupTable_1.dat-v6.9-2momI
+/lookup_tables/p3_lookupTable_1.dat-v6.9-3momI
+/lookup_tables/p3_lookupTable_2.dat-v6.2
+/lookup_tables/p3_lookupTable_3.dat-v1.4
+/out_p3.dat
