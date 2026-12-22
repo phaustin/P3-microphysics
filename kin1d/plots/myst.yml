@@ -1,0 +1,7 @@
+version: 1
+project:
+  title: P3 kinematic driver output
+  toc:
+    - file: plot_kin1d_notebook.md
+site:
+  template: book-theme

@@ -16,7 +16,12 @@ matplotlib = ">=3.11.2,<4"
 meson = ">=1.11"
 ninja = "*"
 numpy = "*"
+xarray = "*"
+zarr = ">=3"
 rattler-build = ">=0.80"
+jupyter = ">=1.1.1,<2"
+jupytext = "*"
+mystmd = "*"
 
 [target.osx-arm64.dependencies]
 fortran-compiler = ">=2.0.0,<3"

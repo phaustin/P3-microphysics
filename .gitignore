@@ -30,3 +30,6 @@ old_versions
 /build/
 /output/
 __pycache__/
+*.zarr/
+_build/
+.ipynb_checkpoints/
