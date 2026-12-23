@@ -51,10 +51,18 @@ if get_option('python_ext')
               '--build-dir', '@OUTDIR@', 'skip:', 'p3_configuration', ':'],
   )
 
-  # On Windows, link the GCC runtime statically: its DLLs may not be found at import
+  # On Windows, link the GCC runtime statically: its DLLs may not be found at import.
+  # Other compilers do not have these options.
   ext_link_args = []
-  if host_machine.system() == 'windows'
+  if host_machine.system() == 'windows' and fc.get_id() == 'gcc'
     ext_link_args += ['-static-libgfortran', '-static-libgcc']
+  endif
+
+  # The C compiler links the extension, and meson does not give it flang's runtime.
+  # On Windows, flang's object files name the runtime library themselves.
+  ext_dependencies = [py.dependency()]
+  if fc.get_id() == 'llvm-flang' and host_machine.system() != 'windows'
+    ext_dependencies += fc.find_library('flang_rt.runtime')
   endif
 
   # The flags of execld, without the timers, whose results are not returned
@@ -68,7 +76,7 @@ if get_option('python_ext')
     # Not include_directories(), which refuses paths inside the source tree, where pixi
     # keeps its environment
     c_args: ['-I' + incdir_numpy, '-I' + incdir_f2py],
-    dependencies: py.dependency(),
+    dependencies: ext_dependencies,
     fortran_args: ext_fortran_args,
     link_args: ext_link_args,
     install: true,

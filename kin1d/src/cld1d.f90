@@ -748,8 +748,8 @@ subroutine columnmodel
       print*
       write(*,'(a12,a20)')  'version:  ', version_p3
       write(*,'(1a12,1i1)') 'nCat   :  ', nCat
-      write(*,'(1a12,1L)')  'trlMom :  ', trplMomIce
-      write(*,'(1a12,1L)')  'liqFrac:  ', liqFrac
+      write(*,'(1a12,L1)')  'trlMom :  ', trplMomIce
+      write(*,'(1a12,L1)')  'liqFrac:  ', liqFrac
       print*
       print*, 'ACCUMULATED CPU TIMINGS:'
       print*
@@ -768,8 +768,8 @@ subroutine columnmodel
       write(55,*)
       write(55,'(a12,a20)')  'version:  ', version_p3
       write(55,'(1a12,1i1)') 'nCat   :  ', nCat
-      write(55,'(1a12,1L)')  'trlMom :  ', trplMomIce
-      write(55,'(1a12,1L)')  'liqFrac:  ', liqFrac
+      write(55,'(1a12,L1)')  'trlMom :  ', trplMomIce
+      write(55,'(1a12,L1)')  'liqFrac:  ', liqFrac
       write(55,*)
       write(55,*) 'ACCUMULATED CPU TIMINGS:'
       write(55,*)

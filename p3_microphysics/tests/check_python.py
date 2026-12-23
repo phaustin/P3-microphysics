@@ -1,11 +1,12 @@
 """Run the wrapped kinematic driver in all four configurations and check its output.
 
-    check_python.py
+    check_python.py [--limits]
 
 Needs the installed p3_microphysics package. The results are rounded to the digits
 that execld prints and compared with the same reference output as execld. They must be
 equal on osx-arm64; elsewhere they must stay within reference/limits.json, as explained
-in check_kin1d.py. Each configuration needs its own process, because P3 can be
+in check_kin1d.py. Use --limits to apply the limits on osx-arm64 too, for a package built
+with a compiler other than gfortran. Each configuration needs its own process, because P3 can be
 initialized only once.
 """
 import gzip
@@ -19,7 +20,8 @@ import numpy as np
 
 from check_kin1d import CONFIGURATIONS, REFERENCE, ROUNDING, WINDOWS, differences
 
-EXACT = sys.platform == "darwin" and platform.machine() == "arm64"
+LIMITS = "--limits" in sys.argv[1:]
+EXACT = sys.platform == "darwin" and platform.machine() == "arm64" and not LIMITS
 
 
 def run(name):
@@ -106,10 +108,12 @@ def check(name):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        sys.exit(check(sys.argv[1]))
+    names = [arg for arg in sys.argv[1:] if arg != "--limits"]
+    if names:
+        sys.exit(check(names[0]))
+    options = ["--limits"] if LIMITS else []
     with ThreadPoolExecutor() as pool:
         codes = list(pool.map(
-            lambda name: subprocess.run([sys.executable, __file__, name]).returncode, CONFIGURATIONS))
+            lambda name: subprocess.run([sys.executable, __file__, name, *options]).returncode, CONFIGURATIONS))
     print("FAILED" if any(codes) else "passed")
     sys.exit(any(codes))

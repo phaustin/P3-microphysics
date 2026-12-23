@@ -13,6 +13,7 @@ Written 2026-12-21, at the end of the Mac stage; updated the same day with the f
 | Edited `check_kin1d.py` on the Mac | Rerun 2026-12-22: output still byte-identical, the `-O2` build passes, and the 2% deposition error is still rejected |
 | Zarr converter and plotting notebook | Done and checked on the Mac; **not run on Windows** |
 | Python (f2py) package, branch `f2py` | Done on the Mac: identical to the reference output in all four configurations; **not built on Windows** |
+| Flang build on osx-arm64 | Works with Homebrew's flang 23.1.8, within the limits; needs workarounds, see "Flang". **Not tested on Windows** |
 | Upload to the `eoas_ubc` channel | Not done when this was written |
 
 ## Do this on Windows
@@ -68,7 +69,7 @@ Then right-click `plot_kin1d_notebook.md` and choose Open With > Notebook. The r
 
 ## What changed in the repo
 
-- `kin1d/src/cld1d.f90`: reads its tables, sounding and levels from `P3_DATA_DIR` if that is set, otherwise from the working directory as before. This is the only Fortran change; its output was confirmed identical to the unedited driver's.
+- `kin1d/src/cld1d.f90`: reads its tables, sounding and levels from `P3_DATA_DIR` if that is set, otherwise from the working directory as before. Its output was confirmed identical to the unedited driver's. The `1L` formats are now `L1` (2026-12-23), because `L` without a width is not standard Fortran, although flang 23 accepts it. These are the only changes to the original Fortran.
 - `meson.build`, `p3_microphysics/`: the build, the script that assembles the data directory, and the output check with its reference files.
 - `recipe/`: the conda recipe, with `build.bat` and `.bat`/`.ps1` activation scripts for Windows. The activation scripts set `P3_DATA_DIR`.
 - `kin1d/plots/`: `out_p3_to_zarr.py`, `plot_kin1d_notebook.md` and its `myst.yml` (see "Zarr converter and notebook").
@@ -133,7 +134,7 @@ Then open `kin1d/plots/plot_kin1d_f2py_notebook.md` as a notebook.
 - `meson.options`: the option `python_ext`, off by default. `pyproject.toml` turns it on for pip, so `pixi run test` and the conda package do not build the extension.
 - `pixi.toml`: `pip`, `meson-python`, and the `install` and `test-python` tasks. `recipe.yaml` now includes `meson.options`, and `.gitignore` no longer ignores `__init__.py`.
 
-`cld1d.f90`, `routinesCld1d.f90` and `microphy_p3.f90` are unchanged; the last two are compiled into the extension, with the flags of `execld` except the timers.
+This work did not change `cld1d.f90`, `routinesCld1d.f90` or `microphy_p3.f90`; the last two are compiled into the extension, with the flags of `execld` except the timers.
 
 ### What was checked, on the Mac only
 
@@ -164,6 +165,17 @@ Then open `kin1d/plots/plot_kin1d_f2py_notebook.md` as a notebook.
 
 `build.bat` and the `.bat` activation script work in the package build and test. The `.ps1` activation scripts have not been tested.
 
-## Flang, later
+## Flang
 
-conda-forge's default Windows Fortran compiler is flang, so a feedstock may need it. `p3_microphysics/meson.build` already leaves out `-fbounds-check` for compilers other than gfortran, but flang is untested. `climlab-sbm-convection-feedstock/recipe/bld.bat` has working library-path and static-runtime settings for flang 21.
+conda-forge's default Windows Fortran compiler is flang, so a feedstock may need it. conda-forge has no flang for osx-arm64, so it was tested on the Mac on 2026-12-23 with Homebrew's flang 23.1.8. **It has not been tested on Windows.**
+
+`execld` and the Python extension both build and give the same results: 1FF, 1TT and 2TT are identical to the gfortran reference, and in 3TT 5% of the values differ, within `limits.json` (worst single point 7% of a column's maximum).
+
+What it needed:
+
+- `p3_microphysics/meson.build` leaves out `-fbounds-check` and the static GCC link options for compilers other than gfortran. It links flang's runtime into the Python extension, except on Windows: the C compiler does the linking, and meson does not add the runtime itself. Without it the extension builds but cannot be imported.
+- Homebrew's flang needs `LDFLAGS=-L/opt/homebrew/opt/flang/lib` for that library to be found.
+- Meson 1.13 cannot set up flang 23: its compiler check passes `-Werror=implicit-function-declaration`, `-Werror=unknown-warning-option`, `-Werror=unused-command-line-argument` and `-Werror=ignored-optimization-argument`, which flang rejects. For the test, `FC` was a small script that drops these four options and calls flang. The same error may appear on Windows; a different meson or flang version may avoid it.
+- On the Mac, use `check_python.py --limits` for a flang build. Without it, an exact match is required.
+
+On Windows, `climlab-sbm-convection-feedstock/recipe/bld.bat` has working library-path and static-runtime settings for flang 21.
