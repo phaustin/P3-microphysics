@@ -1,0 +1,2 @@
+option('python_ext', type: 'boolean', value: false,
+  description: 'Build the p3_microphysics Python package (needs numpy and a C compiler)')

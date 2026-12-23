@@ -9,6 +9,7 @@ source:
   path: ..
   filter:
     - meson.build
+    - meson.options
     - src/microphy_p3.f90
     - kin1d/src/*.f90
     - kin1d/src/p3_config.txt

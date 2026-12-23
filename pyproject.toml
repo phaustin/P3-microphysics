@@ -1,12 +1,16 @@
 [build-system]
 build-backend = 'mesonpy'
-requires = ["meson-python"]
+requires = ["meson-python", "numpy"]
+
+[tool.meson-python.args]
+setup = ["-Dpython_ext=true"]
 
 [project]
 name = "p3-microphysics"
 version = "5.5.2"
 description = "P3 cloud microphysics scheme with its one-dimensional kinematic driver"
 readme = "README.md"
+dependencies = ["numpy"]
 classifiers = [
     "Intended Audience :: Science/Research",
     "Programming Language :: Fortran",

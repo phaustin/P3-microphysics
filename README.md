@@ -52,6 +52,17 @@ To upload a package:
 
     pixi exec -s anaconda-client anaconda upload -u eoas_ubc output/<platform>/<package>.conda
 
+### Calling the kinematic driver from Python
+`p3_microphysics/p3_kin1d.f90` holds the steps of `kin1d/src/cld1d.f90` as separate subroutines, wrapped with f2py. To build and install the `p3_microphysics` Python package in the pixi environment:
+
+    pixi run install        # after any change to the Fortran, run this again
+    pixi run test-python    # install, then check all four configurations
+
+`kin1d/plots/plot_kin1d_f2py_notebook.md` runs the driver this way and plots the result. The comments in `p3_kin1d.f90` describe the arguments, and `print(p3_microphysics.advect.__doc__)` shows a Python signature. The package has its own copy of the lookup tables, sounding and levels, which `p3_microphysics.data_dir()` finds; `P3_DATA_DIR` takes precedence if it is set.
+
+- P3 can be initialized only once in a process. To change the configuration, restart Python.
+- Do not import the package from the root of this repository, where Python finds the source folder of the same name instead.
+
 ### Running the packaged driver
 `execld` reads `p3_config.txt` from the working directory and writes `out_p3.dat` there. It finds its lookup tables, sounding and levels under `P3_DATA_DIR`, which activating the conda environment sets. If `P3_DATA_DIR` is not set, it looks in the working directory.
 

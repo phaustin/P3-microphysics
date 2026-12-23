@@ -1,6 +1,6 @@
 # P3 meson and conda build: handoff to the Windows laptop
 
-Written 2026-12-21, at the end of the Mac stage; updated the same day with the first Windows results, and on 2026-12-22 with the zarr converter and plotting notebook. Branch: `meson-build`.
+Written 2026-12-21, at the end of the Mac stage; updated the same day with the first Windows results, and on 2026-12-22 with the zarr converter and plotting notebook, then the Python (f2py) package. Branches: `meson-build`, and `f2py` for the Python package.
 
 ## Status
 
@@ -12,6 +12,7 @@ Written 2026-12-21, at the end of the Mac stage; updated the same day with the f
 | Conda package for win-64 | Built (12 MB); passes the same test in a clean environment |
 | Edited `check_kin1d.py` on the Mac | Rerun 2026-12-22: output still byte-identical, the `-O2` build passes, and the 2% deposition error is still rejected |
 | Zarr converter and plotting notebook | Done and checked on the Mac; **not run on Windows** |
+| Python (f2py) package, branch `f2py` | Done on the Mac: identical to the reference output in all four configurations; **not built on Windows** |
 | Upload to the `eoas_ubc` channel | Not done when this was written |
 
 ## Do this on Windows
@@ -107,6 +108,53 @@ These limits come from the build they check, so a pass shows consistency, not in
 `plot_kin1d_notebook.md` is a MyST notebook with the fields and contour levels of `plot_kin1d.py`; its introduction lists the differences. It ran on one-, two- and three-category output. `pixi run myst start --execute` shows it as a web page. To plot another run, change `zarr_path` in the second code cell.
 
 `plot_kin1d.py` itself is unchanged. Two problems found in it: ice above 15 g/kg comes out white, which affects the two- and three-category runs, and diameters of 55-60 mm reuse the 0-1 mm grey.
+
+## Python package (f2py)
+
+Added 2026-12-22 on branch `f2py`; committed on the Mac but not pushed when this was written. This is the later stage that decision 1 mentions. The kinematic driver can now be run from Python, without `execld`, `out_p3.dat` or a zarr store.
+
+### Use it
+
+From the repo root:
+
+```
+pixi run install       # build and install; repeat after any change to the Fortran
+pixi run test-python   # install, then check all four configurations
+```
+
+Then open `kin1d/plots/plot_kin1d_f2py_notebook.md` as a notebook.
+
+### What was added
+
+- `p3_microphysics/p3_kin1d.f90`: `cld1d.f90` split into `init_p3`, `sounding_profiles`, `updraft`, `advect`, `microphysics` and `limit_drying`, plus `saturation_mixing_ratio`. It follows `climlab_betts_miller.f90`: no module, and parameters and dimensions are explicit arguments. Python runs the time loop. The comments in the file describe every argument.
+- `p3_microphysics/__init__.py`: imports the subroutines, and `data_dir()` finds the lookup tables, sounding and levels. The package has its own copy; `P3_DATA_DIR` takes precedence.
+- `kin1d/plots/plot_kin1d_f2py_notebook.md`: the figures of `plot_kin1d_notebook.md`, from a run made in the notebook.
+- `p3_microphysics/tests/check_python.py`: the output check, against the same reference files as `execld`.
+- `meson.options`: the option `python_ext`, off by default. `pyproject.toml` turns it on for pip, so `pixi run test` and the conda package do not build the extension.
+- `pixi.toml`: `pip`, `meson-python`, and the `install` and `test-python` tasks. `recipe.yaml` now includes `meson.options`, and `.gitignore` no longer ignores `__init__.py`.
+
+`cld1d.f90`, `routinesCld1d.f90` and `microphy_p3.f90` are unchanged; the last two are compiled into the extension, with the flags of `execld` except the timers.
+
+### What was checked, on the Mac only
+
+- All four configurations equal the reference output, to the digits `execld` prints.
+- For the 1TT run, every variable the two notebooks share equals the zarr store at every point, to the digits stored there. The figures differ in about 0.02% of pixels, because the new notebook plots unrounded values.
+- `pixi run test` still passes.
+- `pixi run package` was not completed: a download was blocked in the sandbox it ran in. The recipe's `build.sh` and output check were run by hand on the files the recipe selects, and passed. Run `pixi run package` once to confirm.
+
+### Limits
+
+- P3 can be initialized only once in a process. Restart Python to change the configuration; `init_p3` returns status 2 otherwise.
+- For a missing table or a Courant number that is too large, where the original executes `STOP`, the subroutines return a nonzero status. Other `STOP`s inside `microphy_p3.f90` remain, and would end the Python process.
+- Do not import `p3_microphysics` from the repo root: Python finds the source folder of the same name, which has no compiled extension.
+- `microphysics` handles one column per call, with the options `cld1d.f90` uses.
+- If a new P3 version changes the lookup table versions, update the file names in `init_p3` as well as in `meson.build`.
+
+### Next
+
+1. Push `f2py`, then run `pixi run test-python` on Windows. It uses the Windows limits there. The pixi environment already includes gcc for the C part, and the GCC runtime is linked statically, as in `climlab-sbm-convection`; neither has been tried.
+2. Decide whether the conda package should include the Python package. It would then need Python and numpy, with a build for each Python version.
+3. Connect `microphysics` to climlab.
 
 ## If it fails on Windows
 

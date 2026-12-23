@@ -3,5 +3,6 @@ project:
   title: P3 kinematic driver output
   toc:
     - file: plot_kin1d_notebook.md
+    - file: plot_kin1d_f2py_notebook.md
 site:
   template: book-theme

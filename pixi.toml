@@ -9,6 +9,8 @@ version = "0.1.0"
 setup = "meson setup build --reconfigure"
 build = { cmd = "meson compile -C build", depends-on = ["setup"] }
 test = { cmd = "meson test -C build --print-errorlogs", depends-on = ["build"] }
+install = "python -m pip install --no-build-isolation --no-deps ."
+test-python = { cmd = "python p3_microphysics/tests/check_python.py", depends-on = ["install"] }
 package = "rattler-build build --recipe recipe --output-dir output -c conda-forge"
 
 [dependencies]
@@ -22,6 +24,8 @@ rattler-build = ">=0.80"
 jupyter = ">=1.1.1,<2"
 jupytext = "*"
 mystmd = "*"
+meson-python = ">=0.22.1,<0.23"
+pip = ">=26.3.1,<27"
 
 [target.osx-arm64.dependencies]
 fortran-compiler = ">=2.0.0,<3"

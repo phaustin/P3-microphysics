@@ -17,6 +17,12 @@ fortran_sources = files(
   'kin1d/src/execld.f90',
 )
 
+# What the Python extension needs besides p3_microphysics/p3_kin1d.f90
+python_ext_sources = files(
+  'src/microphy_p3.f90',
+  'kin1d/src/routinesCld1d.f90',
+)
+
 lookup_tables = files(
   'lookup_tables/p3_lookupTable_1.dat-v6.9-2momI.gz',
   'lookup_tables/p3_lookupTable_1.dat-v6.9-3momI.gz',
