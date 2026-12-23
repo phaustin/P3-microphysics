@@ -270,7 +270,7 @@ def get_args(argv):
 
     return arg_infile, arg_figname, arg_title, arg_ncat
 
-#--------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 
 # override intput file, figure file name, and title (as specified above) if provided by command line arguments
 infile      = ''
@@ -291,9 +291,9 @@ if nCat == '':
 else:
     nCat = int(nCat)
 
-#print('infile: ',infile)
-#print('title:  ',plotTitle)
-#print('figure: ',outfilename)
+# print('infile: ',infile)
+# print('title:  ',plotTitle)
+# print('figure: ',outfilename)
 
 plotTitle = [plotTitle]
 
@@ -317,12 +317,12 @@ levs_ni  = [-1, 0, 1, 2, 3, 4, 5, 6, 7]
 levs_rho = [0.,100.,200.,300.,400.,500.,600.,700.,800.,900.,1000.]
 levs_di  = [0., 1.,2.,3.,4.,5.,10.,15.,20.,25.,30.,35.,40.,45.,50.,60.]
 
-#levs_Vi   = [0.001, 0.2, 0.5, 1., 2., 3., 4., 5., 7., 10., 15., 20., 25.]
-#levs_Di   = [1.e-3,1.,2.,3.,4.,5.,10.,15.,20.,25.,30.,35.,40.,45.,50.,60.,70.,80.,90.]
-#levs_Dh   = levs_Di
-#levs_rhoi = [0.001, 100., 200., 300., 400., 500., 600., 700., 800., 900., 1000.]
-#levs_lami = [0.000, 25., 50., 75., 100., 200., 300., 400., 500.]
-#levs_mui = [0., 2., 4., 6., 8., 10., 12., 14., 16., 18., 20.]
+# levs_Vi   = [0.001, 0.2, 0.5, 1., 2., 3., 4., 5., 7., 10., 15., 20., 25.]
+# levs_Di   = [1.e-3,1.,2.,3.,4.,5.,10.,15.,20.,25.,30.,35.,40.,45.,50.,60.,70.,80.,90.]
+# levs_Dh   = levs_Di
+# levs_rhoi = [0.001, 100., 200., 300., 400., 500., 600., 700., 800., 900., 1000.]
+# levs_lami = [0.000, 25., 50., 75., 100., 200., 300., 400., 500.]
+# levs_mui = [0., 2., 4., 6., 8., 10., 12., 14., 16., 18., 20.]
 
 ccol_zet  = ['lightgrey','darkgrey','grey','lightskyblue','dodgerblue','blue','limegreen','forestgreen',
 	     'darkgreen','yellow','orange','salmon','red','darkred','darkviolet','Indigo','darkblue','black']
@@ -331,7 +331,7 @@ ccol_qit  = ['lightgrey','grey','lightskyblue','dodgerblue','blue','limegreen','
 ccol_rho  = ['lightgrey','lightskyblue','dodgerblue','blue','limegreen','forestgreen','darkgreen','yellow','red','darkred']
 ccol_di   = ccol_qit
 
-#--------------------------------------------------------------------------------------------------
+# --------------------------------------------------------------------------------------------------
 
 fig, ax = plt.subplots(nrows=6, ncols=nCat+1, figsize=(7+5*nCat, 14), sharex=True)
 
@@ -349,7 +349,7 @@ for iice in range(nCat):
 plt.subplots_adjust(hspace=0.10)
 plt.subplots_adjust(wspace=0.10)
 
-#plt.tight_layout()
+# plt.tight_layout()
 
 #--------------------------
 plt.savefig(outfilename, format='png')

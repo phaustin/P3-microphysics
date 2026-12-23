@@ -34,3 +34,4 @@ __pycache__/
 *.zarr/
 _build/
 .ipynb_checkpoints/
+*.ipynb
