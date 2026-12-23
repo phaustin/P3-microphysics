@@ -169,6 +169,8 @@ This work did not change `cld1d.f90`, `routinesCld1d.f90` or `microphy_p3.f90`; 
 
 conda-forge's default Windows Fortran compiler is flang, so a feedstock may need it. conda-forge has no flang for osx-arm64, so it was tested on the Mac on 2026-12-23 with Homebrew's flang 23.1.8. **It has not been tested on Windows.**
 
+To switch between gfortran and flang on the Mac, see [claude_flang_2026_12_23.md](claude_flang_2026_12_23.md), which has the commands and the wrapper script.
+
 `execld` and the Python extension both build and give the same results: 1FF, 1TT and 2TT are identical to the gfortran reference, and in 3TT 5% of the values differ, within `limits.json` (worst single point 7% of a column's maximum).
 
 What it needed:
