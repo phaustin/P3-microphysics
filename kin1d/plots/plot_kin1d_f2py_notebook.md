@@ -171,6 +171,47 @@ ds["nitot_sum"] = ds.nitot.sum("category")
 ds
 ```
 
+## Save profiles every 15 minutes
+
+Temperature, vapor and all the ice variables go to a zarr store, at 15, 30, ... minutes.
+The initial profile is in the parquet file above.
+As in `out_p3.zarr`, height is in m and the values are single precision; an existing store is replaced.
+
+```{code-cell} ipython3
+save_every = 15    # minutes
+profiles_path = f"../profiles_{save_every}min.zarr"
+
+ATTRIBUTES = {
+    "t": ("K", "air temperature"),
+    "qv": ("kg kg-1", "water vapor mixing ratio"),
+    "qitot": ("kg kg-1", "ice total mass mixing ratio"),
+    "qirim": ("kg kg-1", "ice rime mass mixing ratio"),
+    "qiliq": ("kg kg-1", "ice liquid mass mixing ratio"),
+    "nitot": ("kg-1", "ice number mixing ratio"),
+    "birim": ("m3 kg-1", "ice rime volume mixing ratio"),
+    "zitot": ("m6 kg-1", "ice sixth-moment mixing ratio"),
+    "rhoi": ("kg m-3", "bulk density of ice"),
+    "di": ("m", "mean diameter of ice"),
+}
+
+profiles = ds[list(ATTRIBUTES)].sel(time=ds.time % save_every == 0)
+profiles = profiles.assign_coords(
+    height=("height", z, {"units": "m", "long_name": "height above ground"}))
+for name, (units, long_name) in ATTRIBUTES.items():
+    profiles[name].attrs = {"units": units, "long_name": long_name}
+profiles.attrs = {"title": f"P3 kinematic driver profiles every {save_every} minutes"}
+
+profiles.to_zarr(profiles_path, mode="w", consolidated=False)
+```
+
+Read the store back to check it.
+
+```{code-cell} ipython3
+saved = xr.open_zarr(profiles_path, consolidated=False).load()
+xr.testing.assert_identical(saved, profiles)
+saved
+```
+
 ## Contour levels and colours
 
 ```{code-cell} ipython3

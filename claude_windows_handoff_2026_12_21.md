@@ -136,6 +136,10 @@ Then open `kin1d/plots/plot_kin1d_f2py_notebook.md` as a notebook.
 
 This work did not change `cld1d.f90`, `routinesCld1d.f90` or `microphy_p3.f90`; the last two are compiled into the extension, with the flags of `execld` except the timers.
 
+### Notebooks added later
+
+On 2026-12-23, `plot_kin1d_f2py_notebook.md` was extended to save the starting profile and the profiles every 15 minutes. `plot_initial_profile_notebook.md` and `plot_sounding_evolution_notebook.md` plot them. See [claude_time_history_2026_12_23.md](claude_time_history_2026_12_23.md) for the files, the results and their limits. These notebooks have not been run on Windows.
+
 ### What was checked, on the Mac only
 
 - All four configurations equal the reference output, to the digits `execld` prints.
