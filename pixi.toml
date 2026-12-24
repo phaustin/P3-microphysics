@@ -26,6 +26,8 @@ jupytext = "*"
 mystmd = "*"
 meson-python = ">=0.22.1,<0.23"
 pip = ">=26.3.1,<27"
+pandas = ">=3.1.2,<4"
+pyarrow = ">=26.0.1,<27"
 
 [target.osx-arm64.dependencies]
 fortran-compiler = ">=2.0.0,<3"

@@ -32,6 +32,7 @@ old_versions
 /output/
 __pycache__/
 *.zarr/
+*.parquet
 _build/
 .ipynb_checkpoints/
 *.ipynb

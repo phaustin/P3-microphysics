@@ -26,6 +26,7 @@ The introduction to `plot_kin1d_notebook.md` lists how the figures differ from t
 ```{code-cell} ipython3
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import xarray as xr
 from matplotlib.lines import Line2D
 
@@ -83,6 +84,28 @@ freezing = np.float32(273.15)
 p, t, qv_init, rho, dz, status = p3.sounding_profiles(
     z, z_snd, 100 * p_snd, t_snd + freezing, td_snd + freezing, rdgas)
 check(status, "sounding_profiles")
+```
+
+Save the initial profile as a parquet file, one row for each model level, top first.
+The units are stored in the file too: `pd.read_parquet(profile_path).attrs["units"]` returns them.
+
+```{code-cell} ipython3
+profile_path = "../initial_profile.parquet"
+
+profile = pd.DataFrame({
+    "height": z,
+    "pressure": p,
+    "temperature": t,
+    "qv": qv_init,
+    "density": rho,
+    "dz": dz,
+})
+profile.attrs["units"] = {
+    "height": "m", "pressure": "Pa", "temperature": "K",
+    "qv": "kg kg-1", "density": "kg m-3", "dz": "m",
+}
+profile.to_parquet(profile_path)
+profile
 ```
 
 ## Time loop

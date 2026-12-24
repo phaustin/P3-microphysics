@@ -4,5 +4,6 @@ project:
   toc:
     - file: plot_kin1d_notebook.md
     - file: plot_kin1d_f2py_notebook.md
+    - file: plot_initial_profile_notebook.md
 site:
   template: book-theme
