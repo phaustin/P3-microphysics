@@ -7,11 +7,13 @@ if fc.get_id() == 'gcc'
   fortran_args += ['-fbounds-check']
 endif
 
-execld = executable('execld',
-  fortran_sources,
-  fortran_args: fortran_args,
-  install: true,
-)
+if get_option('driver')
+  execld = executable('execld',
+    fortran_sources,
+    fortran_args: fortran_args,
+    install: true,
+  )
+endif
 
 # The Python package keeps its copy next to its modules, where data_dir() in
 # __init__.py looks for it
@@ -22,16 +24,18 @@ else
 endif
 
 # A directory laid out as execld expects to find it under P3_DATA_DIR
-data_dir = custom_target('p3-microphysics',
-  input: [example_config, sounding, levels, lookup_tables],
-  output: 'p3-microphysics',
-  command: [py, files('prepare_data.py'), '@OUTPUT@', '@INPUT@'],
-  build_by_default: true,
-  install: true,
-  install_dir: data_install_dir,
-)
+if get_option('driver')
+  data_dir = custom_target('p3-microphysics',
+    input: [example_config, sounding, levels, lookup_tables],
+    output: 'p3-microphysics',
+    command: [py, files('prepare_data.py'), '@OUTPUT@', '@INPUT@'],
+    build_by_default: true,
+    install: true,
+    install_dir: data_install_dir,
+  )
 
-subdir('tests')
+  subdir('tests')
+endif
 
 # The Python package, built by pip (see pyproject.toml) but not by default
 if get_option('python_ext')

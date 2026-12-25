@@ -35,7 +35,7 @@ This directory contains the lookup tables (text files), generated from the codes
 Meson build of the kinematic driver, and the test that checks its output. See "Building with meson" below.
 
 ### ./recipe
-Conda recipe for the `p3-microphysics` package.
+Conda recipe for two packages: `p3-microphysics` (`execld` and the lookup tables) and `p3-microphysics-python` (the `p3_microphysics` Python module, which uses the tables of the first). The Python versions to build for are in `variants.yaml`. The Python module is not built on Windows yet.
 
 ### ./publications
 This subdirectory contains PDF versions of the published scientific artiticles that describe the major developments of the P3 scheme.
@@ -44,7 +44,7 @@ This subdirectory contains PDF versions of the published scientific artiticles t
 The meson build produces the same `execld` as `kin1d/Makefile`, with the same compiler flags. With [pixi](https://pixi.sh) installed, on macOS (arm64) or Windows:
 
     pixi run test       # build, then check all four configurations
-    pixi run package    # build and test the conda package, in ./output
+    pixi run package    # build and test the conda packages, in ./output
 
 On macOS the output must be byte-identical to the Makefile build. On other platforms the differences must be no larger than those caused by compiling with `-O2` on macOS; `p3_microphysics/tests/check_kin1d.py` explains the test and how to regenerate the reference output.
 
@@ -58,7 +58,7 @@ To upload a package:
     pixi run install        # after any change to the Fortran, run this again
     pixi run test-python    # install, then check all four configurations
 
-`kin1d/plots/plot_kin1d_f2py_notebook.md` runs the driver this way and plots the result. The comments in `p3_kin1d.f90` describe the arguments, and `print(p3_microphysics.advect.__doc__)` shows a Python signature. The package has its own copy of the lookup tables, sounding and levels, which `p3_microphysics.data_dir()` finds; `P3_DATA_DIR` takes precedence if it is set.
+`kin1d/plots/plot_kin1d_f2py_notebook.md` runs the driver this way and plots the result. The comments in `p3_kin1d.f90` describe the arguments, and `print(p3_microphysics.advect.__doc__)` shows a Python signature. Installed this way, the package has its own copy of the lookup tables, sounding and levels; the conda package uses those of `p3-microphysics`. `p3_microphysics.data_dir()` finds either one; `P3_DATA_DIR` takes precedence if it is set.
 
 - P3 can be initialized only once in a process. To change the configuration, restart Python.
 - Do not import the package from the root of this repository, where Python finds the source folder of the same name instead.

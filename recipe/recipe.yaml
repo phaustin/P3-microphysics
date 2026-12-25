@@ -1,7 +1,7 @@
 context:
   version: "5.5.2"
 
-package:
+recipe:
   name: p3-microphysics
   version: ${{ version }}
 
@@ -10,6 +10,8 @@ source:
   filter:
     - meson.build
     - meson.options
+    - pyproject.toml
+    - README.md
     - src/microphy_p3.f90
     - kin1d/src/*.f90
     - kin1d/src/p3_config.txt
@@ -20,38 +22,89 @@ source:
     - recipe/**
 
 build:
-  number: 0
-  # rattler-build runs build.sh or build.bat, whichever suits the platform
+  number: 1
 
-requirements:
-  build:
-    - ${{ compiler('fortran') }}
-    - ${{ stdlib('c') }}
-    - meson
-    - ninja
-    - python
-
-tests:
-  - files:
-      source:
-        - p3_microphysics/tests/
+outputs:
+  # execld and the lookup tables, one build for each platform
+  - package:
+      name: p3-microphysics
+    build:
+      script:
+        file: ${{ "build.bat" if win else "build.sh" }}
     requirements:
-      run:
+      build:
+        - ${{ compiler('fortran') }}
+        - ${{ stdlib('c') }}
+        - meson
+        - ninja
+        # the limit keeps variants.yaml from making a build for each Python version
+        - python >=3.12
+    tests:
+      - files:
+          source:
+            - p3_microphysics/tests/
+        requirements:
+          run:
+            - python
+            - numpy
+        script:
+          # P3_DATA_DIR comes from the package's activation script
+          - if: win
+            then: python p3_microphysics\tests\check_kin1d.py %PREFIX%\Library\bin\execld.exe
+          - if: osx
+            then: python p3_microphysics/tests/check_kin1d.py $PREFIX/bin/execld --exact
+
+    about:
+      homepage: https://github.com/P3-microphysics/P3-microphysics
+      summary: P3 cloud microphysics scheme with its one-dimensional kinematic driver
+      description: |
+        Builds the execld kinematic driver around the Predicted Particle Properties
+        (P3) microphysics scheme, and includes the P3 lookup tables. Run execld in a
+        directory that holds a p3_config.txt; there is an example in P3_DATA_DIR.
+        The P3 repository states no license.
+      license: LicenseRef-None-Stated
+
+  # The p3_microphysics Python module, one build for each Python version in variants.yaml.
+  # It uses the lookup tables of the package above.
+  - package:
+      name: p3-microphysics-python
+    build:
+      # not tried on Windows yet
+      skip: win
+      script:
+        file: build_python.sh
+    requirements:
+      build:
+        - ${{ compiler('fortran') }}
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - meson
+        - ninja
+      host:
         - python
         - numpy
-    script:
-      # P3_DATA_DIR comes from the package's activation script
-      - if: win
-        then: python p3_microphysics\tests\check_kin1d.py %PREFIX%\Library\bin\execld.exe
-      - if: osx
-        then: python p3_microphysics/tests/check_kin1d.py $PREFIX/bin/execld --exact
-
-about:
-  homepage: https://github.com/P3-microphysics/P3-microphysics
-  summary: P3 cloud microphysics scheme with its one-dimensional kinematic driver
-  description: |
-    Builds the execld kinematic driver around the Predicted Particle Properties
-    (P3) microphysics scheme, and includes the P3 lookup tables. Run execld in a
-    directory that holds a p3_config.txt; there is an example in P3_DATA_DIR.
-    The P3 repository states no license.
-  license: LicenseRef-None-Stated
+        - pip
+        - meson-python
+      run:
+        - python
+        - ${{ pin_subpackage('p3-microphysics', lower_bound='x.x.x', upper_bound='x.x.x') }}
+    tests:
+      - python:
+          imports:
+            - p3_microphysics
+      - files:
+          source:
+            - p3_microphysics/tests/
+        script:
+          - python p3_microphysics/tests/check_python.py
+          # again as Jupyter may run it, without the activation script's P3_DATA_DIR
+          - unset P3_DATA_DIR
+          - python p3_microphysics/tests/check_python.py 1TT
+    about:
+      homepage: https://github.com/P3-microphysics/P3-microphysics
+      summary: Python module for the P3 cloud microphysics scheme and its kinematic driver
+      description: |
+        The p3_microphysics module: the P3 scheme and the steps of its
+        one-dimensional kinematic driver, wrapped with f2py.
+        The P3 repository states no license.
+      license: LicenseRef-None-Stated

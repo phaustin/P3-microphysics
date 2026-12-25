@@ -1,2 +1,4 @@
 option('python_ext', type: 'boolean', value: false,
   description: 'Build the p3_microphysics Python package (needs numpy and a C compiler)')
+option('driver', type: 'boolean', value: true,
+  description: 'Build execld, and install it and the P3 data files. The conda package of the Python module turns this off, because another package has them')
