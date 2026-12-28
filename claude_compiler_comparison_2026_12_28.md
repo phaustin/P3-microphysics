@@ -1,0 +1,95 @@
+# gfortran and flang on Windows, for the conda package
+
+Written 2026-12-28, for the `f2py` branch at `a472b7d`. Compares conda-forge's gfortran 15.3.0 and flang 21.1.8 (its default Fortran compiler on Windows) on win-64, for `execld` and the Python module. For flang on the Mac, see [claude_flang_2026_12_23.md](claude_flang_2026_12_23.md).
+
+## Summary
+
+- Both compilers build `execld` and the Python module, and every build passes `check_kin1d.py` or `check_python.py` in all four configurations.
+- gfortran needs no changes. flang needs meson older than 1.13, the Visual Studio 2022 libraries, and clang with LLVM's linker for the Python module.
+- As packaged, flang's physics is up to 5 times faster, but only because gfortran's build has `-fbounds-check`. Without it, gfortran is faster at `-O0` and flang is 1.1 to 1.4 times faster at `-O2`.
+- `-O2` matters much more than the compiler: compared with the packaged gfortran build, the physics is 3.5 to 24 times faster with gfortran `-O2`, and the results change by less than 1e-7 of a column's maximum.
+
+**Recommendation:** keep gfortran for the package. It works as is and needs no Visual Studio. Consider `-O2` without `-fbounds-check` for the released package, and keep the present flags for testing. Treat flang as a second target, for a conda-forge feedstock.
+
+## What was built
+
+| Name | Flags | Compilers |
+|---|---|---|
+| packaged | `-O0`, plus `-fbounds-check` for gfortran only, as in `p3_microphysics/meson.build` | both |
+| `-O0` | `-O0`, no bounds checking (for flang, the same as packaged) | gfortran |
+| `-O2` | `-O2`, no bounds checking | both |
+
+All were built with meson from copies of the source, in separate pixi environments. The conda recipe itself was **not** run with flang.
+
+## Building
+
+gfortran built both programs without changes. This is the first build of the Python module on Windows.
+
+flang needed:
+
+1. **Meson 1.12 or older.** Meson 1.13.1 stops with "Compiler flang.exe cannot compile programs", because it passes clang-only `-Werror=` options that flang rejects, as on the Mac. Versions 1.9 to 1.12 set flang up without the wrapper script.
+2. **Visual Studio 2022 libraries.** With Visual Studio 2019, linking fails with `undefined symbol: __std_find_trivial_1`, a byte-search function that flang's runtime takes from the newer C++ library. For this test a small C replacement was linked in. **A build with Visual Studio 2022 has not been tried.**
+3. **For the Python module, `CC=clang` and `CC_LD=lld`.** Otherwise clang uses Microsoft's `link.exe`, which here failed with "module machine type 'x64' conflicts with target machine type 'x86'".
+
+| | gfortran | flang |
+|---|---|---|
+| Compile `microphy_p3.f90`, packaged | 14.4 s | 13.2 s |
+| `-O0` without bounds checking | 4.4 s | 13.2 s |
+| `-O2` | 24.3 s | 27.3 s |
+| `execld.exe`, packaged / `-O2` | 3.3 / 0.8 MB | 1.1 / 0.7 MB |
+| Python module, packaged / `-O2` | 3.3 / 0.9 MB | 1.2 / 0.7 MB |
+| DLLs for `execld`, besides Windows' own | `libgfortran-5`, `libgcc_s_seh-1` | `VCRUNTIME140` |
+| DLLs for the Python module, besides Windows' own and Python | `libgfortran-5` | `VCRUNTIME140` |
+
+Compile times are from one build each.
+
+The gfortran Python module needs `libgfortran-5.dll` even though `meson.build` passes `-static-libgfortran`. The C compiler does the linking, and the option seems to have no effect there. A package would need `libgfortran` as a run dependency, or a different way to link it statically.
+
+## Accuracy
+
+Every build is within the Windows limits in `limits.json`. The compilers were also compared with each other, using the unrounded output of the Python module, with differences scaled by each column's maximum:
+
+| Compared | 1FF, 1TT, 2TT | 3TT |
+|---|---|---|
+| gfortran packaged, gfortran `-O0` | identical | identical |
+| gfortran `-O0`, flang `-O2` | identical | identical |
+| gfortran `-O0`, gfortran `-O2` | under 0.1% of values differ, by at most 8e-8 | the same |
+| gfortran packaged, flang packaged (`-O0`) | identical | 34% of values differ; 99% of all values are within 1e-5, the worst is 7e-2 |
+
+So the 3TT differences come from flang at `-O0`, not from flang in general. The Mac notes report a similar 3TT difference for flang (5% of printed values, at most 7%). The cause was not looked into. Code whose result depends on the optimization level can point to an uninitialized variable or to a different order of arithmetic, so it is worth tracing before relying on 3TT results from flang at `-O0`.
+
+## Speed
+
+Measured on a laptop with a Core i7-10710U, one run at a time, using the Python module. "Physics" is the time in the module's `microphysics` calls for the 540 steps of the test case, the median of 5 repeats (10 for 1FF and 3TT).
+
+Physics, in seconds:
+
+| Build | 1FF | 1TT | 2TT | 3TT |
+|---|---|---|---|---|
+| gfortran packaged | 0.213 | 0.615 | 1.418 | 3.840 |
+| flang packaged | 0.216 | 0.261 | 0.447 | 0.730 |
+| gfortran `-O0` | 0.098 | 0.206 | 0.346 | 0.662 |
+| gfortran `-O2` | 0.061 | 0.077 | 0.107 | 0.162 |
+| flang `-O2` | 0.047 | 0.058 | 0.078 | 0.145 |
+
+Repeats mostly stayed within 20% of the median, and the worst was about 35% off (1TT, gfortran `-O0`). The 3TT difference between the `-O2` builds is about the size of that scatter.
+
+Reading the lookup tables, once at the start, in seconds (first round):
+
+| Build | 1FF | 1TT | 2TT | 3TT |
+|---|---|---|---|---|
+| gfortran packaged | 6.8 | 22.3 | 26.4 | 23.7 |
+| flang packaged | 7.2 | 15.7 | 18.6 | 17.1 |
+| gfortran `-O0` | 6.4 | 18.7 | 21.2 | 22.1 |
+| gfortran `-O2` | 3.3 | 16.9 | 19.5 | 19.9 |
+| flang `-O2` | 2.3 | 9.9 | 11.3 | 12.1 |
+
+In this short test, reading the text tables takes longer than the physics in every build. A binary version of the tables would shorten a run more than changing compilers.
+
+## Next steps
+
+- Rebuild with flang using Visual Studio 2022 and no replacement function.
+- Add a Windows build script for the Python module and remove `skip: win` from `recipe.yaml`, starting with gfortran.
+- Decide on `-O2` for the package. On osx-arm64 the tests require output identical to the `-O0` reference, so they would need `limits.json` instead of `--exact`.
+- Find out why flang's 3TT results change between `-O0` and `-O2`.
+- To build the package with flang, `recipe/variants.yaml` needs `flang` and `21` in place of `gfortran` and `15`, and a Visual Studio C library in place of `m2w64-sysroot`; `recipe.yaml` needs `meson <1.13`. Not tried.
