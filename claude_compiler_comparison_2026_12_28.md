@@ -74,7 +74,7 @@ Physics, in seconds:
 
 Repeats mostly stayed within 20% of the median, and the worst was about 35% off (1TT, gfortran `-O0`). The 3TT difference between the `-O2` builds is about the size of that scatter.
 
-Reading the lookup tables, once at the start, in seconds (first round):
+Startup (`p3_init`, called once), in seconds (first round). This is mostly reading the text lookup tables, but it also includes calculating the rain tables, which is a large part of it for 1FF:
 
 | Build | 1FF | 1TT | 2TT | 3TT |
 |---|---|---|---|---|
@@ -84,7 +84,21 @@ Reading the lookup tables, once at the start, in seconds (first round):
 | gfortran `-O2` | 3.3 | 16.9 | 19.5 | 19.9 |
 | flang `-O2` | 2.3 | 9.9 | 11.3 | 12.1 |
 
-In this short test, reading the text tables takes longer than the physics in every build. A binary version of the tables would shorten a run more than changing compilers.
+In this short test, startup takes longer than the physics in every build.
+
+### Binary tables
+
+The `binary-tables` branch avoids most of that. The build now also writes binary copies of the lookup tables and of the calculated rain tables (`src/p3_save_tables.f90`), and `p3_init` reads those when they fit, or the text otherwise. Whole `execld` runs, in seconds, one at a time and one run each:
+
+| Build | 1FF | 1TT | 2TT | 3TT |
+|---|---|---|---|---|
+| gfortran packaged, text tables | 8.0 | 21.0 | 23.2 | 28.8 |
+| gfortran packaged, binary tables | 0.6 | 0.6 | 1.7 | 3.7 |
+| flang `-O2`, binary tables | 0.2 | 0.2 | 0.3 | 0.4 |
+
+The output is byte-identical to that of the same compiler and flags with the text tables, also when a binary file is missing, damaged or made from another version. The conda package grows from 12.7 to 19.8 MB. Tested on win-64 only.
+
+flang 21 on Windows always returns -1 for `inquire(size=)`, so P3 finds the size of a file in another way there.
 
 ## Next steps
 
