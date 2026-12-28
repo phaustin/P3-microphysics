@@ -13,6 +13,13 @@ if get_option('driver')
     fortran_args: fortran_args,
     install: true,
   )
+
+  # Only used during the build. The same flags as execld, so that the tables it
+  # calculates are the ones execld would calculate.
+  save_tables = executable('p3_save_tables',
+    save_tables_sources,
+    fortran_args: fortran_args,
+  )
 endif
 
 # The Python package keeps its copy next to its modules, where data_dir() in
@@ -28,7 +35,7 @@ if get_option('driver')
   data_dir = custom_target('p3-microphysics',
     input: [example_config, sounding, levels, lookup_tables],
     output: 'p3-microphysics',
-    command: [py, files('prepare_data.py'), '@OUTPUT@', '@INPUT@'],
+    command: [py, files('prepare_data.py'), save_tables, '@OUTPUT@', '@INPUT@'],
     build_by_default: true,
     install: true,
     install_dir: data_install_dir,

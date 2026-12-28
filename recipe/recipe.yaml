@@ -13,6 +13,7 @@ source:
     - pyproject.toml
     - README.md
     - src/microphy_p3.f90
+    - src/p3_save_tables.f90
     - kin1d/src/*.f90
     - kin1d/src/p3_config.txt
     - kin1d/soundings/*.data

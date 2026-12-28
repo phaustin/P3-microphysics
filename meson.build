@@ -17,6 +17,9 @@ fortran_sources = files(
   'kin1d/src/execld.f90',
 )
 
+# Writes binary copies of the lookup tables, which P3 reads much faster than the text
+save_tables_sources = files('src/microphy_p3.f90', 'src/p3_save_tables.f90')
+
 # What the Python extension needs besides p3_microphysics/p3_kin1d.f90
 python_ext_sources = files(
   'src/microphy_p3.f90',

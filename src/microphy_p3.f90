@@ -41,7 +41,7 @@
  implicit none
 
  private
- public :: p3_main, polysvp1, p3_init
+ public :: p3_main, polysvp1, p3_init, p3_write_binary_tables
 #ifdef ECCCGEM
  public :: mp_p3_wrapper_gem, p3_phybusinit, p3_lwc, p3_iwc
 #else
@@ -122,6 +122,17 @@
 
  integer :: n_iceCat = -1   !used for GEM interface
 
+! versions of P3 and of the lookup tables that it needs
+ character(len=1024), parameter :: version_p3                    = '5.5.2'
+ character(len=1024), parameter :: version_intended_table_1_2mom = '6.9-2momI'
+ character(len=1024), parameter :: version_intended_table_1_3mom = '6.9-3momI'
+ character(len=1024), parameter :: version_intended_table_2      = '6.2'
+ character(len=1024), parameter :: version_intended_table_3      = '1.4'
+
+! binary copies of the lookup tables (see open_binary_table)
+ character(len=8),  parameter :: binary_table_id = 'P3TABLE1'     ! change if the file layout changes
+ character(len=17), parameter :: rain_table_name = 'p3_rainTables.dat'
+
  contains
 
 !==================================================================================================!
@@ -155,11 +166,6 @@
 
 ! Local variables and parameters:
  logical, save                  :: is_init = .false.
- character(len=1024), parameter :: version_p3                    = '5.5.2'
- character(len=1024), parameter :: version_intended_table_1_2mom = '6.9-2momI'
- character(len=1024), parameter :: version_intended_table_1_3mom = '6.9-3momI'
- character(len=1024), parameter :: version_intended_table_2      = '6.2'
- character(len=1024), parameter :: version_intended_table_3      = '1.4'
 
  character(len=1024)            :: version_header_table_1_2mom
  character(len=1024)            :: version_header_table_1_3mom
@@ -173,6 +179,7 @@
  real                           :: lamr,mu_r,dum,dm,dum1,dum2,dum3,dum4,dum5,dd,amg,vt,dia
  double precision               :: dp_dum1, dp_dum2, dp_dum3
  logical                        :: err_abort
+ logical                        :: is_binary                       !table was read from its binary copy
  logical                        :: owr = .true.
 
 !------------------------------------------------------------------------------------------!
@@ -397,6 +404,15 @@
 
   TRIPLE_MOMENT_ICE: if (.not. trplMomI) then
 
+    call open_binary_table(lookup_file_1,version_intended_table_1_2mom,size(itab)+size(itabcoll),is_binary)
+    if (is_binary) then
+       read(10,iostat=ierr) itab,itabcoll
+       is_binary = ierr == 0
+       close(10)
+    endif
+
+    IF_TEXT_1_2MOM: if (.not. is_binary) then
+
     print*, '     Reading table 1 [',trim(version_intended_table_1_2mom),'] ...'
 
     open(unit=10, file=lookup_file_1, status='old', action='read')
@@ -463,7 +479,18 @@
        return
     endif
 
+    endif IF_TEXT_1_2MOM
+
   else ! TRIPLE_MOMENT_ICE  (the following is for trplMomI=.true.)
+
+    call open_binary_table(lookup_file_1,version_intended_table_1_3mom,size(itab_3mom)+size(itabcoll_3mom),is_binary)
+    if (is_binary) then
+       read(10,iostat=ierr) itab_3mom,itabcoll_3mom
+       is_binary = ierr == 0
+       close(10)
+    endif
+
+    IF_TEXT_1_3MOM: if (.not. is_binary) then
 
     print*, '     Reading table 1 [v',trim(version_intended_table_1_3mom),'] ...'
 
@@ -531,6 +558,17 @@
 
     close(10)
 
+    endif IF_TEXT_1_3MOM
+
+    call open_binary_table(lookup_file_3,version_intended_table_3,size(itab_3mom_mui),is_binary)
+    if (is_binary) then
+       read(10,iostat=ierr) itab_3mom_mui
+       is_binary = ierr == 0
+       close(10)
+    endif
+
+    IF_TEXT_3: if (.not. is_binary) then
+
     print*, '     Reading table 3 [v',trim(version_intended_table_3),'] ...'
 
     open(unit=10,file=lookup_file_3,status='old',iostat=ierr,err=102)
@@ -578,10 +616,26 @@
 
     close(10)
 
+    endif IF_TEXT_3
+
   endif TRIPLE_MOMENT_ICE
 
   IF_NCAT: if (nCat>1) then
    ! read in ice-ice collision lookup table  (used for multicategory only)
+
+       call open_binary_table(lookup_file_2,version_intended_table_2,8*size(itabcolli001),is_binary)
+       if (is_binary) then
+          if (liqfrac) then
+             read(10,iostat=ierr) itabcolli001,itabcolli002,itabcolli011,itabcolli012,      &
+                                  itabcolli101,itabcolli102,itabcolli111,itabcolli112
+          else
+             read(10,iostat=ierr) itabcolli001,itabcolli002
+          endif
+          is_binary = ierr == 0
+          close(10)
+       endif
+
+       IF_TEXT_2: if (.not. is_binary) then
 
        if(owr) print*, '     Reading table 2 [v',trim(version_intended_table_2),'] ...'
        open(unit=10,file=lookup_file_2,status='old')
@@ -650,6 +704,8 @@
 
        close(unit=10)
 
+       endif IF_TEXT_2
+
     endif IF_NCAT
 
  endif IF_PROC0
@@ -703,6 +759,19 @@
 ! Generate lookup table for rain fallspeed and ventilation parameters
 ! the lookup table is two dimensional as a function of number-weighted mean size
 ! proportional to qr/Nr and shape parameter mu_r
+
+ is_binary = .false.
+#ifndef ECCCGEM
+ ! not for GEM, where every processor gets here
+ call open_binary_table(trim(read_path)//'/'//rain_table_name,version_p3,3*size(vn_table),is_binary)
+ if (is_binary) then
+    read(10,iostat=ierr) vn_table,vm_table,revap_table
+    is_binary = ierr == 0
+    close(10)
+ endif
+#endif
+
+ IF_NO_RAIN_TABLE: if (.not. is_binary) then
 
  if (procnum == 0) then
     if(owr) then
@@ -775,6 +844,8 @@
 
  enddo mu_r_loop
 
+ endif IF_NO_RAIN_TABLE
+
 !.......................................................................
 
  if (procnum == 0) then
@@ -789,6 +860,150 @@
  return
 
 END subroutine p3_init
+
+!==================================================================================================!
+! Binary copies of the lookup tables
+!
+! Reading the text tables and calculating the rain tables takes most of the time of a short run.
+! The program p3_save_tables writes the arrays that P3_INIT makes from them to binary files, each
+! named after its text table, with '.bin' added. P3_INIT reads a binary file if there is one that
+! fits, and otherwise the text table. It never writes one. Make the files again after changing a
+! table, or the way P3_INIT processes it.
+!
+! Layout (stream access):  binary_table_id, bits in a real, number of values, size of the text
+! table in bytes (-1 if none), version, values.
+!==================================================================================================!
+
+ subroutine open_binary_table(text_file,version,n_values,is_open)
+
+! Open the binary copy of a table on unit 10, positioned at its values. Leaves unit 10 closed, with
+! is_open = .false., if there is no such file or if it does not match in every respect.
+
+ implicit none
+
+ character(len=*), intent(in)  :: text_file    ! name of the text table
+ character(len=*), intent(in)  :: version      ! version that P3 needs
+ integer,          intent(in)  :: n_values     ! number of reals in the file
+ logical,          intent(out) :: is_open
+
+ character(len=len(binary_table_id)) :: id
+ character(len=16)                   :: file_version
+ integer                             :: bits,n,text_size,file_size,values_pos,ierr
+
+ is_open = .false.
+ file_size = size_of_file(trim(text_file)//'.bin')   ! before opening it here: a file can be open only once
+ if (file_size < 0) return
+ open(unit=10,file=trim(text_file)//'.bin',status='old',action='read',access='stream',    &
+      form='unformatted',iostat=ierr)
+ if (ierr /= 0) return
+
+ read(10,iostat=ierr) id,bits,n,text_size,file_version
+ if (ierr == 0) then
+    inquire(unit=10,pos=values_pos)
+    is_open = id == binary_table_id .and. bits == storage_size(1.) .and. n == n_values .and. &
+              text_size == size_of_file(text_file) .and. file_version == version .and.       &
+              file_size == values_pos-1 + n_values*(storage_size(1.)/8)
+ endif
+ if (.not. is_open) close(10)
+
+ end subroutine open_binary_table
+
+!==================================================================================================!
+
+ integer function size_of_file(name)
+
+! Size in bytes, or -1 if there is no such file (or it cannot be read)
+
+ implicit none
+
+ character(len=*), intent(in) :: name
+ logical                      :: found
+ character                    :: byte
+ integer                      :: lun,ierr,step
+
+ size_of_file = -1
+ inquire(file=trim(name),exist=found)
+ if (.not. found) return
+ inquire(file=trim(name),size=size_of_file)
+ if (size_of_file >= 0) return
+
+ ! flang 21 on Windows does not know the size, so search for the last byte that can be read
+ open(newunit=lun,file=trim(name),status='old',action='read',access='stream',             &
+      form='unformatted',iostat=ierr)
+ if (ierr /= 0) return
+ size_of_file = 0
+ step = 2**30
+ do while (step > 0)
+    if (size_of_file <= huge(step)-step) then
+       read(lun,pos=size_of_file+step,iostat=ierr) byte
+       if (ierr == 0) size_of_file = size_of_file+step
+    endif
+    step = step/2
+ enddo
+ close(lun)
+
+ end function size_of_file
+
+!==================================================================================================!
+
+ subroutine p3_write_binary_tables(lookup_file_dir,trplMomI,stat)
+
+! Write the tables in memory to binary files. Call this after P3_INIT, with nCat > 1 and
+! liqfrac = .true., so that all of table 2 has been read.
+
+ implicit none
+
+ character(len=*), intent(in)  :: lookup_file_dir    ! directory of the text tables
+ logical,          intent(in)  :: trplMomI           ! as passed to P3_INIT
+ integer,          intent(out) :: stat               ! STATUS_OK or STATUS_ERROR
+
+ character(len=1024) :: dir
+ integer             :: ierr
+
+ stat = STATUS_ERROR
+ dir  = trim(lookup_file_dir)//'/'
+
+ if (trplMomI) then
+    call create('p3_lookupTable_1.dat-v',version_intended_table_1_3mom,size(itab_3mom)+size(itabcoll_3mom))
+    if (ierr == 0) write(10,iostat=ierr) itab_3mom,itabcoll_3mom
+    if (ierr == 0) close(10,iostat=ierr)
+    if (ierr /= 0) return
+    call create('p3_lookupTable_3.dat-v',version_intended_table_3,size(itab_3mom_mui))
+    if (ierr == 0) write(10,iostat=ierr) itab_3mom_mui
+ else
+    call create('p3_lookupTable_1.dat-v',version_intended_table_1_2mom,size(itab)+size(itabcoll))
+    if (ierr == 0) write(10,iostat=ierr) itab,itabcoll
+    if (ierr == 0) close(10,iostat=ierr)
+    if (ierr /= 0) return
+    ! these two do not depend on trplMomI, so write them once
+    call create('p3_lookupTable_2.dat-v',version_intended_table_2,8*size(itabcolli001))
+    if (ierr == 0) write(10,iostat=ierr) itabcolli001,itabcolli002,itabcolli011,itabcolli012, &
+                                         itabcolli101,itabcolli102,itabcolli111,itabcolli112
+    if (ierr == 0) close(10,iostat=ierr)
+    if (ierr /= 0) return
+    call create(rain_table_name,version_p3,3*size(vn_table))
+    if (ierr == 0) write(10,iostat=ierr) vn_table,vm_table,revap_table
+ endif
+ if (ierr == 0) close(10,iostat=ierr)
+ if (ierr == 0) stat = STATUS_OK
+
+ contains
+
+    subroutine create(name,version,n_values)
+    character(len=*), intent(in) :: name,version
+    integer,          intent(in) :: n_values
+    character(len=16)            :: file_version
+    character(len=2048)          :: text_file
+    file_version = version
+    text_file = trim(dir)//name
+    if (name /= rain_table_name) text_file = trim(text_file)//version
+    open(unit=10,file=trim(text_file)//'.bin',status='replace',action='write',access='stream',  &
+         form='unformatted',iostat=ierr)
+    if (ierr == 0) write(10,iostat=ierr) binary_table_id,storage_size(1.),n_values,       &
+                                         size_of_file(text_file),file_version
+    end subroutine create
+
+ end subroutine p3_write_binary_tables
 
 !==================================================================================================!
 #ifndef ECCCGEM
