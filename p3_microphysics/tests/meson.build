@@ -6,3 +6,6 @@ if host_machine.system() == 'darwin' and host_machine.cpu_family() == 'aarch64' 
 endif
 
 test('kin1d', py, args: check_args, timeout: 300)
+
+# The binary copies of the lookup tables, written as text and read by P3 again
+test('tables', py, args: [files('check_tables.py'), save_tables, data_dir], timeout: 300)
