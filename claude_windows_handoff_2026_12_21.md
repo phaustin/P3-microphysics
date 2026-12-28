@@ -185,3 +185,49 @@ What it needed:
 - On the Mac, use `check_python.py --limits` for a flang build. Without it, an exact match is required.
 
 On Windows, `climlab-sbm-convection-feedstock/recipe/bld.bat` has working library-path and static-runtime settings for flang 21.
+
+## Added 2026-12-28: compilers on Windows and binary tables
+
+This section is newer than the rest of the file. Where they disagree, for example in the Status table, use this one. The measurements are in [claude_compiler_comparison_2026_12_28.md](claude_compiler_comparison_2026_12_28.md).
+
+| Step | State |
+|---|---|
+| Python (f2py) module on win-64 | Builds with gfortran 15.3 without changes, and passes `check_python.py`. Not in the conda package yet (`skip: win`) |
+| flang 21.1.8 on win-64 | Builds `execld` and the Python module, which pass the same checks; needs workarounds. The recipe has not been tried with it |
+| Binary lookup tables | Done on the `binary-tables` branch, pushed to GitHub. **Not tested on the Mac, not merged** |
+| Conda package for win-64 with binary tables | Built with gfortran, passes its test; 19.8 MB instead of 12.7. Not uploaded |
+
+### gfortran and flang
+
+- Keep gfortran for the package: it needs no changes and no Visual Studio. The optimization level matters much more than the compiler: `-O2` makes the physics 3.5 to 24 times faster than the packaged gfortran build, and changes results by less than 1e-7 of a column's maximum. Whether to use it is not decided.
+- flang needs meson 1.12 or older (1.13 fails, as on the Mac, but then no wrapper is needed), Visual Studio 2022 libraries, and `CC=clang` and `CC_LD=lld` for the Python module. This laptop had Visual Studio 2019, so the tests used a small C replacement for the missing `__std_find_trivial_1`.
+- In 3TT, flang at `-O0` differs from gfortran, by up to 7% of a column's maximum. At `-O2` it is identical to gfortran at `-O0`. The cause is not known.
+- The gfortran Python module needs `libgfortran-5.dll` in spite of `-static-libgfortran` in `meson.build`.
+
+### Binary tables
+
+Reading the text tables and calculating the rain tables took most of a run. Now the build also writes binary copies, and a 3TT run with the packaged gfortran flags takes 3.7 s instead of 29 s.
+
+- `src/p3_save_tables.f90`, run by `prepare_data.py` during the build, writes a `.bin` file next to each text table, and `p3_rainTables.dat.bin`.
+- `p3_init` reads a `.bin` file if its version, precision and size match, and otherwise the text. It never writes one. The changes are in `src/microphy_p3.f90`: a few lines around each table read, and new routines after `p3_init`.
+- After changing a table, or how `p3_init` processes it, the `.bin` files must be made again. The meson build does that.
+- `p3_microphysics/tables_to_text.py BINARY_DIR TEXT_DIR` converts them back to text. Keep the `.gz` files as the master copy: the last two columns of tables 1 and 3, which P3 does not use, come back as zeros, and numbers below 1e-38 lose digits.
+- The meson test `tables` (`check_tables.py`) compares that text with the originals, has P3 read it, and requires the same binary files again.
+
+Checked on Windows, with gfortran as packaged and flang `-O2`: `execld` output is byte-identical to that with the text tables in six configurations, damaged or mismatched `.bin` files are ignored, and the round trip is exact.
+
+### Next
+
+1. On the Mac, test the branch. `pixi run test` should pass `kin1d` and `tables`, and `pixi run test-python` should report `identical` for each configuration, with no "Reading table" lines:
+
+   ```
+   git fetch
+   git switch binary-tables
+   pixi run test
+   pixi run test-python
+   ```
+
+2. If that passes, merge `binary-tables` into `f2py`.
+3. Decide on `-O2`. On the Mac the tests then need the limits instead of an exact match.
+4. Write a Windows build script for the Python module and remove `skip: win` from `recipe.yaml`.
+5. Rebuild with flang and Visual Studio 2022, without the C replacement, and look for the cause of the 3TT differences.
