@@ -194,7 +194,7 @@ This section is newer than the rest of the file. Where they disagree, for exampl
 |---|---|
 | Python (f2py) module on win-64 | Builds with gfortran 15.3 without changes, and passes `check_python.py`. Not in the conda package yet (`skip: win`) |
 | flang 21.1.8 on win-64 | Builds `execld` and the Python module, which pass the same checks; needs workarounds. The recipe has not been tried with it |
-| Binary lookup tables | Done on the `binary-tables` branch, pushed to GitHub. **Not tested on the Mac, not merged** |
+| Binary lookup tables | Done. The tests pass on Windows and on the Mac; merged from `binary-tables` into `f2py` |
 | Conda package for win-64 with binary tables | Built with gfortran, passes its test; 19.8 MB instead of 12.7. Not uploaded |
 
 ### gfortran and flang
@@ -218,16 +218,6 @@ Checked on Windows, with gfortran as packaged and flang `-O2`: `execld` output i
 
 ### Next
 
-1. On the Mac, test the branch. `pixi run test` should pass `kin1d` and `tables`, and `pixi run test-python` should report `identical` for each configuration, with no "Reading table" lines:
-
-   ```
-   git fetch
-   git switch binary-tables
-   pixi run test
-   pixi run test-python
-   ```
-
-2. If that passes, merge `binary-tables` into `f2py`.
-3. Decide on `-O2`. On the Mac the tests then need the limits instead of an exact match.
-4. Write a Windows build script for the Python module and remove `skip: win` from `recipe.yaml`.
-5. Rebuild with flang and Visual Studio 2022, without the C replacement, and look for the cause of the 3TT differences.
+1. Decide on `-O2`. On the Mac the tests then need the limits instead of an exact match.
+2. Write a Windows build script for the Python module and remove `skip: win` from `recipe.yaml`.
+3. Rebuild with flang and Visual Studio 2022, without the C replacement, and look for the cause of the 3TT differences.
