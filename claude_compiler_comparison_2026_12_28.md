@@ -9,6 +9,8 @@ Written 2026-12-28, for the `f2py` branch at `a472b7d`. Compares conda-forge's g
 - As packaged, flang's physics is up to 5 times faster, but only because gfortran's build has `-fbounds-check`. Without it, gfortran is faster at `-O0` and flang is 1.1 to 1.4 times faster at `-O2`.
 - `-O2` matters much more than the compiler: compared with the packaged gfortran build, the physics is 3.5 to 24 times faster with gfortran `-O2`, and the results change by less than 1e-7 of a column's maximum.
 
+**Update, later the same day:** `-O2` is now the default, flang builds with Visual Studio 2022, and the 3TT differences are explained. See "Added later on 2026-12-28".
+
 **Recommendation:** keep gfortran for the package. It works as is and needs no Visual Studio. Consider `-O2` without `-fbounds-check` for the released package, and keep the present flags for testing. Treat flang as a second target, for a conda-forge feedstock.
 
 ## What was built
@@ -100,10 +102,35 @@ The output is byte-identical to that of the same compiler and flags with the tex
 
 flang 21 on Windows always returns -1 for `inquire(size=)`, so P3 finds the size of a file in another way there.
 
+## Added later on 2026-12-28
+
+The sections above describe the first tests. Since then `-O2` without bounds checking has become the default, `-Dchecked=true` gives the flags called "packaged" above, and the recipe builds the Python module on Windows.
+
+### flang with Visual Studio 2022
+
+With the Visual Studio Build Tools 2022 (14.44), flang 21.1.8 links without the C replacement for `__std_find_trivial_1`. `execld` and the Python module build at `-O0` and `-O2`, and `execld` passes `check_kin1d.py` in all four configurations.
+
+The pixi environment had, from conda-forge: `flang`, `flang-rt_win-64`, `clang`, `lld` and `llvm-tools`, all 21.1.8, `meson <1.13`, `ninja`, `numpy`, `meson-python`, `pip` and Python 3.14. In Git Bash, in that environment:
+
+```
+export FC=flang FC_LD=lld CC=clang CC_LD=lld AR=llvm-ar
+meson setup build-flang -Dpython_ext=true
+meson compile -C build-flang
+meson test -C build-flang kin1d
+```
+
+Add `-Dchecked=true` for `-O0`. `FC_LD=lld` matters: without it, meson 1.12.1 sometimes passes `/MACHINE:x86` to Microsoft's linker, which then fails with "module machine type 'x64' conflicts with target machine type 'x86'". One of two otherwise identical setups failed that way.
+
+### Why flang's 3TT results depend on the optimization level
+
+The cause is the `sum()` intrinsic. At `-O0`, flang's `sum()` does not always give the result of adding the numbers one after the other; at `-O1` and `-O2`, and in gfortran, it does. The likely reason is that `-O0` calls flang's runtime library, which corrects for rounding errors, but the library's source was not checked.
+
+- In a test with random numbers, `sum()` of three numbers differed from a plain loop in 12% of cases at `-O0`, and never for two numbers. That is why only 3TT is affected: P3 sums its process rates over the ice categories.
+- In the 3TT run, the first difference is in the last digit, in ice category 3 at step 158 of 540. It then grows.
+- In a copy of `microphy_p3.f90` with the one-dimensional `sum()` calls replaced by a loop, flang at `-O0` gives the same results as at `-O2`, bit for bit, in all 540 steps.
+
+So neither result is wrong, and no uninitialized variable is involved. The size of the final differences, up to 7% of a column's maximum at single points, shows how sensitive 3TT is to rounding. The Mac difference looks the same, but this was not tested there.
+
 ## Next steps
 
-- Rebuild with flang using Visual Studio 2022 and no replacement function.
-- Add a Windows build script for the Python module and remove `skip: win` from `recipe.yaml`, starting with gfortran.
-- Decide on `-O2` for the package. On osx-arm64 the tests require output identical to the `-O0` reference, so they would need `limits.json` instead of `--exact`.
-- Find out why flang's 3TT results change between `-O0` and `-O2`.
 - To build the package with flang, `recipe/variants.yaml` needs `flang` and `21` in place of `gfortran` and `15`, and a Visual Studio C library in place of `m2w64-sysroot`; `recipe.yaml` needs `meson <1.13`. Not tried.

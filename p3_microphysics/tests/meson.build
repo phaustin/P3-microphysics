@@ -1,7 +1,7 @@
-# On the platform that produced the reference output the match must be exact.
-# Elsewhere the differences must stay within reference/limits.json.
+# With the flags and on the platform that produced the reference output, the match must
+# be exact. Otherwise the differences must stay within reference/limits.json.
 check_args = [files('check_kin1d.py'), execld, '--data-dir', data_dir]
-if host_machine.system() == 'darwin' and host_machine.cpu_family() == 'aarch64' and fc.get_id() == 'gcc'
+if get_option('checked') and host_machine.system() == 'darwin' and host_machine.cpu_family() == 'aarch64' and fc.get_id() == 'gcc'
   check_args += '--exact'
 endif
 

@@ -49,7 +49,7 @@ pixi run meson compile -C work-flang
 pixi run meson test -C work-flang --print-errorlogs
 ```
 
-Only the `setup` line needs `FC`. The two builds can exist side by side. The test requires an exact match with the reference output for gfortran, and applies `limits.json` for flang.
+Only the `setup` line needs `FC`. The two builds can exist side by side. The test applies `limits.json` to both; with `-Dchecked=true` it requires an exact match for gfortran.
 
 ## Python package
 
@@ -58,14 +58,14 @@ Only one version can be installed at a time, so switch by installing again.
 ```bash
 # flang
 FC=~/bin/flang-meson LDFLAGS=-L/opt/homebrew/opt/flang/lib pixi run install
-pixi run python p3_microphysics/tests/check_python.py --limits
+pixi run python p3_microphysics/tests/check_python.py
 
 # back to gfortran
 pixi run install
 ```
 
 - `LDFLAGS` tells the linker where Homebrew keeps flang's runtime library.
-- Do not use `pixi run test-python` for flang. It installs the package again, with gfortran if `FC` is not set, and requires an exact match, which flang does not give for 3TT.
+- Do not use `pixi run test-python` for flang. It installs the package again, with gfortran if `FC` is not set.
 - Restart any open notebook kernel after switching.
 - Set `FC` on the command line, as above, not with `export`. Otherwise later installs use flang without saying so.
 

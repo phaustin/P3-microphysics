@@ -1,17 +1,16 @@
 """Run the wrapped kinematic driver in all four configurations and check its output.
 
-    check_python.py [--limits]
+    check_python.py [--exact]
 
 Needs the installed p3_microphysics package. The results are rounded to the digits
-that execld prints and compared with the same reference output as execld. They must be
-equal on osx-arm64; elsewhere they must stay within reference/limits.json, as explained
-in check_kin1d.py. Use --limits to apply the limits on osx-arm64 too, for a package built
-with a compiler other than gfortran. Each configuration needs its own process, because P3 can be
-initialized only once.
+that execld prints and compared with the same reference output as execld. They must stay
+within reference/limits.json, as explained in check_kin1d.py. With --exact they must be
+equal, which is expected only on osx-arm64, for a package built by gfortran with
+-Dchecked=true. Each configuration needs its own process, because P3 can be initialized
+only once.
 """
 import gzip
 import json
-import platform
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -20,8 +19,7 @@ import numpy as np
 
 from check_kin1d import CONFIGURATIONS, REFERENCE, ROUNDING, WINDOWS, differences
 
-LIMITS = "--limits" in sys.argv[1:]
-EXACT = sys.platform == "darwin" and platform.machine() == "arm64" and not LIMITS
+EXACT = "--exact" in sys.argv[1:]
 
 
 def run(name):
@@ -108,10 +106,10 @@ def check(name):
 
 
 if __name__ == "__main__":
-    names = [arg for arg in sys.argv[1:] if arg != "--limits"]
+    names = [arg for arg in sys.argv[1:] if arg != "--exact"]
     if names:
         sys.exit(check(names[0]))
-    options = ["--limits"] if LIMITS else []
+    options = ["--exact"] if EXACT else []
     with ThreadPoolExecutor() as pool:
         codes = list(pool.map(
             lambda name: subprocess.run([sys.executable, __file__, name, *options]).returncode, CONFIGURATIONS))

@@ -23,7 +23,7 @@ source:
     - recipe/**
 
 build:
-  number: 1
+  number: 2
 
 outputs:
   # execld and the lookup tables, one build for each platform
@@ -53,7 +53,7 @@ outputs:
           - if: win
             then: python p3_microphysics\tests\check_kin1d.py %PREFIX%\Library\bin\execld.exe
           - if: osx
-            then: python p3_microphysics/tests/check_kin1d.py $PREFIX/bin/execld --exact
+            then: python p3_microphysics/tests/check_kin1d.py $PREFIX/bin/execld
 
     about:
       homepage: https://github.com/P3-microphysics/P3-microphysics
@@ -70,14 +70,15 @@ outputs:
   - package:
       name: p3-microphysics-python
     build:
-      # not tried on Windows yet
-      skip: win
       script:
-        file: build_python.sh
+        file: ${{ "build_python.bat" if win else "build_python.sh" }}
     requirements:
       build:
         - ${{ compiler('fortran') }}
-        - ${{ compiler('c') }}
+        # gfortran's package brings gcc on Windows. compiler('c') would be Visual Studio
+        # there, whose object files gfortran cannot link.
+        - if: osx
+          then: ${{ compiler('c') }}
         - ${{ stdlib('c') }}
         - meson
         - ninja
@@ -99,7 +100,7 @@ outputs:
         script:
           - python p3_microphysics/tests/check_python.py
           # again as Jupyter may run it, without the activation script's P3_DATA_DIR
-          - unset P3_DATA_DIR
+          - ${{ 'set "P3_DATA_DIR="' if win else "unset P3_DATA_DIR" }}
           - python p3_microphysics/tests/check_python.py 1TT
     about:
       homepage: https://github.com/P3-microphysics/P3-microphysics

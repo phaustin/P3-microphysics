@@ -1,11 +1,17 @@
 fc = meson.get_compiler('fortran')
 
-# The flags of kin1d/Makefile. -O0 is the Makefile's implicit default, stated
-# here so that it also overrides any -O level set by meson-python or FFLAGS.
-fortran_args = ['-cpp', '-DTIMING_P3', '-g', '-O0']
-if fc.get_id() == 'gcc'
-  fortran_args += ['-fbounds-check']
+# -Dchecked=true gives the flags of kin1d/Makefile, whose implicit default is -O0. The
+# -O level is always stated, to override any set by meson-python or FFLAGS.
+common_fortran_args = ['-cpp', '-g']
+if get_option('checked')
+  common_fortran_args += '-O0'
+  if fc.get_id() == 'gcc'
+    common_fortran_args += '-fbounds-check'
+  endif
+else
+  common_fortran_args += '-O2'
 endif
+fortran_args = common_fortran_args + ['-DTIMING_P3']
 
 if get_option('driver')
   execld = executable('execld',
@@ -63,23 +69,20 @@ if get_option('python_ext')
   )
 
   # On Windows, link the GCC runtime statically: its DLLs may not be found at import.
-  # Other compilers do not have these options.
+  # Other compilers do not have these options, and gcc ignores -static-libgfortran, so
+  # gfortran has to do the linking.
   ext_link_args = []
+  ext_link_language = 'c'
   if host_machine.system() == 'windows' and fc.get_id() == 'gcc'
-    ext_link_args += ['-static-libgfortran', '-static-libgcc']
+    ext_link_args += ['-static-libgfortran', '-static-libquadmath', '-static-libgcc']
+    ext_link_language = 'fortran'
   endif
 
-  # The C compiler links the extension, and meson does not give it flang's runtime.
+  # Otherwise the C compiler links, and meson does not give it flang's runtime.
   # On Windows, flang's object files name the runtime library themselves.
   ext_dependencies = [py.dependency()]
   if fc.get_id() == 'llvm-flang' and host_machine.system() != 'windows'
     ext_dependencies += fc.find_library('flang_rt.runtime')
-  endif
-
-  # The flags of execld, without the timers, whose results are not returned
-  ext_fortran_args = ['-cpp', '-g', '-O0']
-  if fc.get_id() == 'gcc'
-    ext_fortran_args += ['-fbounds-check']
   endif
 
   py.extension_module('_p3_kin1d',
@@ -88,8 +91,10 @@ if get_option('python_ext')
     # keeps its environment
     c_args: ['-I' + incdir_numpy, '-I' + incdir_f2py],
     dependencies: ext_dependencies,
-    fortran_args: ext_fortran_args,
+    # The flags of execld, without the timers, whose results are not returned
+    fortran_args: common_fortran_args,
     link_args: ext_link_args,
+    link_language: ext_link_language,
     install: true,
     subdir: 'p3_microphysics',
   )

@@ -1,4 +1,6 @@
 option('python_ext', type: 'boolean', value: false,
   description: 'Build the p3_microphysics Python package (needs numpy and a C compiler)')
+option('checked', type: 'boolean', value: false,
+  description: 'Compile without optimization and, with gfortran, with array bounds checking, like kin1d/Makefile. For testing: much slower')
 option('driver', type: 'boolean', value: true,
   description: 'Build execld, and install it and the P3 data files. The conda package of the Python module turns this off, because another package has them')

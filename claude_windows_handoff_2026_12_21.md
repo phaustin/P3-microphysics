@@ -182,7 +182,7 @@ What it needed:
 - `p3_microphysics/meson.build` leaves out `-fbounds-check` and the static GCC link options for compilers other than gfortran. It links flang's runtime into the Python extension, except on Windows: the C compiler does the linking, and meson does not add the runtime itself. Without it the extension builds but cannot be imported.
 - Homebrew's flang needs `LDFLAGS=-L/opt/homebrew/opt/flang/lib` for that library to be found.
 - Meson 1.13 cannot set up flang 23: its compiler check passes `-Werror=implicit-function-declaration`, `-Werror=unknown-warning-option`, `-Werror=unused-command-line-argument` and `-Werror=ignored-optimization-argument`, which flang rejects. For the test, `FC` was a small script that drops these four options and calls flang. The same error may appear on Windows; a different meson or flang version may avoid it.
-- On the Mac, use `check_python.py --limits` for a flang build. Without it, an exact match is required.
+- `check_python.py` applies the limits unless it is given `--exact`, so it works for a flang build.
 
 On Windows, `climlab-sbm-convection-feedstock/recipe/bld.bat` has working library-path and static-runtime settings for flang 21.
 
@@ -192,17 +192,17 @@ This section is newer than the rest of the file. Where they disagree, for exampl
 
 | Step | State |
 |---|---|
-| Python (f2py) module on win-64 | Builds with gfortran 15.3 without changes, and passes `check_python.py`. Not in the conda package yet (`skip: win`) |
+| Python (f2py) module on win-64 | Builds with gfortran 15.3 without changes, and passes `check_python.py`. In the conda recipe since later that day, see below |
 | flang 21.1.8 on win-64 | Builds `execld` and the Python module, which pass the same checks; needs workarounds. The recipe has not been tried with it |
 | Binary lookup tables | Done. The tests pass on Windows and on the Mac; merged from `binary-tables` into `f2py` |
 | Conda package for win-64 with binary tables | Built with gfortran, passes its test; 19.8 MB instead of 12.7. Not uploaded |
 
 ### gfortran and flang
 
-- Keep gfortran for the package: it needs no changes and no Visual Studio. The optimization level matters much more than the compiler: `-O2` makes the physics 3.5 to 24 times faster than the packaged gfortran build, and changes results by less than 1e-7 of a column's maximum. Whether to use it is not decided.
+- Keep gfortran for the package: it needs no changes and no Visual Studio. The optimization level matters much more than the compiler: `-O2` makes the physics 3.5 to 24 times faster than the packaged gfortran build, and changes results by less than 1e-7 of a column's maximum. It is now the default, see below.
 - flang needs meson 1.12 or older (1.13 fails, as on the Mac, but then no wrapper is needed), Visual Studio 2022 libraries, and `CC=clang` and `CC_LD=lld` for the Python module. This laptop had Visual Studio 2019, so the tests used a small C replacement for the missing `__std_find_trivial_1`.
-- In 3TT, flang at `-O0` differs from gfortran, by up to 7% of a column's maximum. At `-O2` it is identical to gfortran at `-O0`. The cause is not known.
-- The gfortran Python module needs `libgfortran-5.dll` in spite of `-static-libgfortran` in `meson.build`.
+- In 3TT, flang at `-O0` differs from gfortran, by up to 7% of a column's maximum. At `-O2` it is identical to gfortran at `-O0`. The cause is flang's `sum()`, see below.
+- The gfortran Python module needed `libgfortran-5.dll` in spite of `-static-libgfortran` in `meson.build`. Fixed, see below.
 
 ### Binary tables
 
@@ -216,8 +216,14 @@ Reading the text tables and calculating the rain tables took most of a run. Now 
 
 Checked on Windows, with gfortran as packaged and flang `-O2`: `execld` output is byte-identical to that with the text tables in six configurations, damaged or mismatched `.bin` files are ignored, and the round trip is exact.
 
+### Done after that, also on 2026-12-28
+
+1. **`-O2` is now the default**, without `-fbounds-check`, for `execld` and the Python module. This replaces decision 5 above. `meson setup <dir> -Dchecked=true` gives the old flags, for testing. On the Mac, the tests now use the limits, and require an exact match only with `-Dchecked=true`; `check_python.py` has `--exact` in place of `--limits`. **None of this has been run on the Mac.**
+2. **The conda recipe builds the Python module on Windows**, with `recipe/build_python.bat`, for Python 3.14 and 3.15. Both packages pass their tests. gfortran now links the module, so it needs no GCC DLLs. The recipe uses gcc, not `compiler('c')`, on Windows: that is Visual Studio, whose object files gfortran cannot link. The build number is 2. Nothing has been uploaded.
+3. **flang 21.1.8 builds with Visual Studio 2022** (Build Tools, 14.44) without the C replacement, and passes `check_kin1d.py` at `-O0` and `-O2`. The commands are in the compiler comparison.
+4. **The 3TT differences come from `sum()`**, not from an error in P3. See the compiler comparison.
+
 ### Next
 
-1. Decide on `-O2`. On the Mac the tests then need the limits instead of an exact match.
-2. Write a Windows build script for the Python module and remove `skip: win` from `recipe.yaml`.
-3. Rebuild with flang and Visual Studio 2022, without the C replacement, and look for the cause of the 3TT differences.
+1. On the Mac: `pixi run test`, `pixi run test-python` and `pixi run package`, and once with `-Dchecked=true` for the exact match.
+2. Upload the packages to `eoas_ubc`.
