@@ -79,11 +79,17 @@ Then right-click `plot_kin1d_notebook.md` and choose Open With > Notebook. The r
 
 ## How the output check works
 
-`p3_microphysics/tests/check_kin1d.py` requires a byte-identical match on osx-arm64. Elsewhere, for each output column it takes the median, 99th percentile and time-height mean of the differences from the reference, scaled by the column maximum. Each must be no larger than the difference that adding `-O2` causes on the Mac, or 0.01% where that is larger, because the output prints only five digits.
+`p3_microphysics/tests/check_kin1d.py` requires a byte-identical match on osx-arm64 for a build with `-Dchecked=true`. Otherwise, for each output column it takes the median, 99th percentile and time-height mean of the differences from the reference, scaled by the column maximum. Each must be no larger than the difference that adding `-O2` causes on the Mac, or 0.01% where that is larger, because the output prints only five digits.
 
 The worst single point is reported but does not fail the check. With `-O2` on the Mac, single points differ by up to 99% of a column's maximum while the median column's largest difference is 0.02-0.03%.
 
 The check passes the Mac `-O2` build and rejects a deliberate 2% error in ice deposition, in 165 places.
+
+### Mac limits and compiler flags
+
+The Mac limits date from 2026-12-21. They match a build with `-O2 -fbounds-check`, not `-O2` alone, which rounds slightly differently. When `-O2` alone became the default on 2026-12-28, `pixi run test` failed on the Mac in one place: the 3TT mean of column 22 (counting from 0) was 2.55e-4, and the limit was 2.504e-4. The source at the 2026-12-21 commit gives the same result with the same flags, so the cause is the flags, not a change to P3.
+
+That one limit in `limits.json` is now 2.551e-4, the value `--write-limits` gives for the new default. The others were not regenerated, because that would also tighten 24 of them. The Windows limits are unchanged, so their 3TT mean for column 22 is now slightly below the Mac's. The test with a 2% error in ice deposition was not repeated.
 
 ### Windows limits
 
@@ -218,12 +224,13 @@ Checked on Windows, with gfortran as packaged and flang `-O2`: `execld` output i
 
 ### Done after that, also on 2026-12-28
 
-1. **`-O2` is now the default**, without `-fbounds-check`, for `execld` and the Python module. This replaces decision 5 above. `meson setup <dir> -Dchecked=true` gives the old flags, for testing. On the Mac, the tests now use the limits, and require an exact match only with `-Dchecked=true`; `check_python.py` has `--exact` in place of `--limits`. **None of this has been run on the Mac.**
+1. **`-O2` is now the default**, without `-fbounds-check`, for `execld` and the Python module. This replaces decision 5 above. `meson setup <dir> -Dchecked=true` gives the old flags, for testing. On the Mac, the tests now use the limits, and require an exact match only with `-Dchecked=true`; `check_python.py` has `--exact` in place of `--limits`. On the Mac, `pixi run test` passes after a correction to one limit (see "Mac limits and compiler flags"), and with `-Dchecked=true` all four configurations match exactly. The conda recipe also builds and passes its tests there, for Python 3.14 and 3.15, after the fix in item 5.
 2. **The conda recipe builds the Python module on Windows**, with `recipe/build_python.bat`, for Python 3.14 and 3.15. Both packages pass their tests. gfortran now links the module, so it needs no GCC DLLs. The recipe uses gcc, not `compiler('c')`, on Windows: that is Visual Studio, whose object files gfortran cannot link. The build number is 2. Nothing has been uploaded.
 3. **flang 21.1.8 builds with Visual Studio 2022** (Build Tools, 14.44) without the C replacement, and passes `check_kin1d.py` at `-O0` and `-O2`. The commands are in the compiler comparison.
 4. **The 3TT differences come from `sum()`**, not from an error in P3. See the compiler comparison.
+5. **Link fix for the Python module on the Mac.** The module built, but could not be imported: `symbol not found in flat namespace '__gfortran_any_l4'`. For Windows, `p3_microphysics/meson.build` had started to set `link_language` on every platform, and with `link_language: 'c'` meson leaves out libgfortran. It is now set only for gfortran on Windows, with the same value as before. **Not rerun on Windows, or with flang on the Mac.**
 
 ### Next
 
-1. On the Mac: `pixi run test`, `pixi run test-python` and `pixi run package`, and once with `-Dchecked=true` for the exact match.
+1. On the Mac: `pixi run test-python`. On Windows: `pixi run package`, to confirm the link fix. (On the Mac, `pixi run test`, the exact match with `-Dchecked=true` and the recipe are done.)
 2. Upload the packages to `eoas_ubc`.

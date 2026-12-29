@@ -72,13 +72,15 @@ if get_option('python_ext')
   # Other compilers do not have these options, and gcc ignores -static-libgfortran, so
   # gfortran has to do the linking.
   ext_link_args = []
-  ext_link_language = 'c'
+  ext_kwargs = {}
   if host_machine.system() == 'windows' and fc.get_id() == 'gcc'
     ext_link_args += ['-static-libgfortran', '-static-libquadmath', '-static-libgcc']
-    ext_link_language = 'fortran'
+    ext_kwargs += {'link_language': 'fortran'}
   endif
 
-  # Otherwise the C compiler links, and meson does not give it flang's runtime.
+  # Otherwise the C compiler links. Do not say so with link_language: 'c', because meson
+  # then leaves out libgfortran, and the module cannot be imported. Meson does not give
+  # the C compiler flang's runtime.
   # On Windows, flang's object files name the runtime library themselves.
   ext_dependencies = [py.dependency()]
   if fc.get_id() == 'llvm-flang' and host_machine.system() != 'windows'
@@ -94,8 +96,8 @@ if get_option('python_ext')
     # The flags of execld, without the timers, whose results are not returned
     fortran_args: common_fortran_args,
     link_args: ext_link_args,
-    link_language: ext_link_language,
     install: true,
     subdir: 'p3_microphysics',
+    kwargs: ext_kwargs,
   )
 endif
